@@ -21,7 +21,7 @@ steps:
     args:
       - -c
       - |
-        npm ci --no-audit --no-fund
+        npm ci --legacy-peer-deps --no-audit --no-fund
         npm run verify
 
   - id: build-image
