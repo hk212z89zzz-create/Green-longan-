@@ -6,7 +6,7 @@
     <script type="text/javascript">
       // Single Page App redirect for static GitHub Pages / Netlify / Vercel hosting
       var l = window.location;
-      var pathSegmentsToKeep = 0; // Set to 1 if hosting under a GitHub Pages subpath repo (e.g. /green-longan/)
+      var pathSegmentsToKeep = 0; // Set to 1 if hosting under a GitHub Pages subpath repo (e.g. /Green-longan-/)
       var pathSegments = l.pathname.split('/').slice(1);
       var kept = pathSegments.slice(0, pathSegmentsToKeep).join('/');
       var baseHref = l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +

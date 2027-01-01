@@ -405,7 +405,7 @@ export function AboutJournalPage({
               </span>
             </button>
             <a
-              href="https://github.com/hk212z89zzz-create/green-longan"
+              href="https://github.com/hk212z89zzz-create/Green-longan-"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[#D9D2C4] bg-white px-3.5 py-2 text-xs font-semibold text-[#1F241E] transition hover:bg-[#F2EFE7] sm:text-sm"

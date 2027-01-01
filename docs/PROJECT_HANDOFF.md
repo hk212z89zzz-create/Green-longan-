@@ -22,7 +22,7 @@ Tài liệu này gom toàn bộ bối cảnh sản phẩm, kiến trúc, quyết
 | **Ngôn ngữ giao diện & AI** | Song ngữ đồng bộ **Tiếng Việt / English (`VI | EN`)** |
 | **Đăng nhập** | Không cần đăng nhập (không thu thập tên, SĐT, địa chỉ; tọa độ GPS nếu cấp chỉ làm tròn về tâm vùng rồi hủy) |
 | **Đường dẫn ứng dụng** | `/` (gốc), `/de-dung/` (hướng dẫn 5 bước) và `/gioi-thieu/` (`docs/index.html`) |
-| **Kho GitHub** | `https://github.com/hk212z89zzz-create/green-longan.git` *(lưu trữ mã nguồn chính)* |
+| **Kho GitHub** | `https://github.com/hk212z89zzz-create/Green-longan-.git` *(lưu trữ mã nguồn chính)* |
 | **Cơ sở dữ liệu Firestore** | `ai-studio-nhnxanh-7db26b8b-3d61-4e36-bb85-1925011b4979` *(chỉ-ghi `screening_submissions`)* |
 
 ### Người dùng mục tiêu
@@ -162,8 +162,8 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
 1. **Đồng bộ từ AI Studio sang GitHub:** Dùng nút **GitHub** trong AI Studio để đẩy mã nguồn (`v0.4.1` · Thử nghiệm, kèm `AGENTS.md`, `SECURITY.md` và `docs/PROJECT_HANDOFF.md`) lên repo. Đặt chế độ **Private** và mời thành viên/GVHD làm Collaborator.
 2. **Mở trên VS Code:**
    ```bash
-   git clone https://github.com/hk212z89zzz-create/green-longan.git
-   cd green-longan
+   git clone https://github.com/hk212z89zzz-create/Green-longan-.git
+   cd Green-longan-
    npm install
    cp .env.example .env
    ```

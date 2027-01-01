@@ -23,7 +23,7 @@ Bảng dưới đây ghi rõ các nhánh phiên bản hiện đang được nh�
 
 ### Nơi gửi báo cáo (Where to Report)
 - **Kênh riêng tư (Bắt buộc với lỗ hổng bảo mật):** Gửi báo cáo kín qua tính năng **Private Vulnerability Reporting** trên GitHub của kho mã nguồn tại tab **Security → Advisories → Report a vulnerability**:
-  `https://github.com/hk212z89zzz-create/green-longan/security/advisories/new`
+  `https://github.com/hk212z89zzz-create/Green-longan-/security/advisories/new`
 - **Lưu ý bảo mật:** Tuyệt đối **không** đăng chi tiết khai thác (exploit payload), tệp `.env`, API key hay dữ liệu nhạy cảm lên GitHub Issues công khai, Pull Request hoặc mạng xã hội. Để bảo vệ quyền riêng tư của thành viên dự án tập sự, nhóm không tiếp nhận báo cáo lỗ hổng qua email cá nhân.
 - Với lỗi giao diện thông thường không liên quan đến bảo mật, bạn có thể mở GitHub Issue hoặc dùng hộp thoại **Báo lỗi & đánh giá** ẩn danh ngay trong ứng dụng.
 
@@ -49,7 +49,7 @@ Bảng dưới đây ghi rõ các nhánh phiên bản hiện đang được nh�
 
 ## English Summary — Reporting a Vulnerability
 
-- **Where to report:** Use GitHub **Private Vulnerability Reporting** (`Security` tab → `Report a vulnerability` at `https://github.com/hk212z89zzz-create/green-longan/security/advisories/new`). Do **not** disclose secrets or exploit details in public Issues/PRs, and do not send reports to personal emails.
+- **Where to report:** Use GitHub **Private Vulnerability Reporting** (`Security` tab → `Report a vulnerability` at `https://github.com/hk212z89zzz-create/Green-longan-/security/advisories/new`). Do **not** disclose secrets or exploit details in public Issues/PRs, and do not send reports to personal emails.
 - **Cadence:** Initial acknowledgment within **3–5 business days** and progress updates at least every **7 days** while under investigation.
 - **Accepted reports:** Patched in `0.4.x` with automated regression checks (`npm run verify`) and optional reporter attribution upon coordinated disclosure.
 - **Declined reports:** Closed with a clear explanation when out of scope (e.g., third-party infrastructure issues, automated DoS flooding, or intentional local-only browser storage behavior).

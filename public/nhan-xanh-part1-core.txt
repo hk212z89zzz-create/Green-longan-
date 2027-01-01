@@ -429,8 +429,8 @@ Nhóm xin ghi rõ các công cụ AI đã hỗ trợ trong từng chặng để 
 
 ### Chạy thử tại máy (Local)
 ```bash
-git clone https://github.com/hk212z89zzz-create/green-longan.git
-cd green-longan
+git clone https://github.com/hk212z89zzz-create/Green-longan-.git
+cd Green-longan-
 npm install
 cp .env.example .env
 # Chỉ điền các biến bạn thực sự cần trong .env (không commit tệp .env)
@@ -510,8 +510,8 @@ To stay transparent with reviewers and the community, here are the 5 AI tools th
 - **Stack:** React 19, Vite 8, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`, Express (`server.ts`, port `3000`), optional TensorFlow.js MobileNetV2, and hardened write-only Firestore (`screening_submissions`).
 - **Setup & checks:**
   ```bash
-  git clone https://github.com/hk212z89zzz-create/green-longan.git
-  cd green-longan
+  git clone https://github.com/hk212z89zzz-create/Green-longan-.git
+  cd Green-longan-
   npm install
   cp .env.example .env
   npm run dev
@@ -570,7 +570,7 @@ Bảng dưới đây ghi rõ các nhánh phiên bản hiện đang được nh�
 
 ### Nơi gửi báo cáo (Where to Report)
 - **Kênh riêng tư (Bắt buộc với lỗ hổng bảo mật):** Gửi báo cáo kín qua tính năng **Private Vulnerability Reporting** trên GitHub của kho mã nguồn tại tab **Security → Advisories → Report a vulnerability**:
-  `https://github.com/hk212z89zzz-create/green-longan/security/advisories/new`
+  `https://github.com/hk212z89zzz-create/Green-longan-/security/advisories/new`
 - **Lưu ý bảo mật:** Tuyệt đối **không** đăng chi tiết khai thác (exploit payload), tệp `.env`, API key hay dữ liệu nhạy cảm lên GitHub Issues công khai, Pull Request hoặc mạng xã hội. Để bảo vệ quyền riêng tư của thành viên dự án tập sự, nhóm không tiếp nhận báo cáo lỗ hổng qua email cá nhân.
 - Với lỗi giao diện thông thường không liên quan đến bảo mật, bạn có thể mở GitHub Issue hoặc dùng hộp thoại **Báo lỗi & đánh giá** ẩn danh ngay trong ứng dụng.
 
@@ -596,7 +596,7 @@ Bảng dưới đây ghi rõ các nhánh phiên bản hiện đang được nh�
 
 ## English Summary — Reporting a Vulnerability
 
-- **Where to report:** Use GitHub **Private Vulnerability Reporting** (`Security` tab → `Report a vulnerability` at `https://github.com/hk212z89zzz-create/green-longan/security/advisories/new`). Do **not** disclose secrets or exploit details in public Issues/PRs, and do not send reports to personal emails.
+- **Where to report:** Use GitHub **Private Vulnerability Reporting** (`Security` tab → `Report a vulnerability` at `https://github.com/hk212z89zzz-create/Green-longan-/security/advisories/new`). Do **not** disclose secrets or exploit details in public Issues/PRs, and do not send reports to personal emails.
 - **Cadence:** Initial acknowledgment within **3–5 business days** and progress updates at least every **7 days** while under investigation.
 - **Accepted reports:** Patched in `0.4.x` with automated regression checks (`npm run verify`) and optional reporter attribution upon coordinated disclosure.
 - **Declined reports:** Closed with a clear explanation when out of scope (e.g., third-party infrastructure issues, automated DoS flooding, or intentional local-only browser storage behavior).
@@ -4472,7 +4472,7 @@ Tài liệu này gom toàn bộ bối cảnh sản phẩm, kiến trúc, quyết
 | **Ngôn ngữ giao diện & AI** | Song ngữ đồng bộ **Tiếng Việt / English (`VI | EN`)** |
 | **Đăng nhập** | Không cần đăng nhập (không thu thập tên, SĐT, địa chỉ; tọa độ GPS nếu cấp chỉ làm tròn về tâm vùng rồi hủy) |
 | **Đường dẫn ứng dụng** | `/` (gốc), `/de-dung/` (hướng dẫn 5 bước) và `/gioi-thieu/` (`docs/index.html`) |
-| **Kho GitHub** | `https://github.com/hk212z89zzz-create/green-longan.git` *(lưu trữ mã nguồn chính)* |
+| **Kho GitHub** | `https://github.com/hk212z89zzz-create/Green-longan-.git` *(lưu trữ mã nguồn chính)* |
 | **Cơ sở dữ liệu Firestore** | `ai-studio-nhnxanh-7db26b8b-3d61-4e36-bb85-1925011b4979` *(chỉ-ghi `screening_submissions`)* |
 
 ### Người dùng mục tiêu
@@ -4612,8 +4612,8 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
 1. **Đồng bộ từ AI Studio sang GitHub:** Dùng nút **GitHub** trong AI Studio để đẩy mã nguồn (`v0.4.1` · Thử nghiệm, kèm `AGENTS.md`, `SECURITY.md` và `docs/PROJECT_HANDOFF.md`) lên repo. Đặt chế độ **Private** và mời thành viên/GVHD làm Collaborator.
 2. **Mở trên VS Code:**
    ```bash
-   git clone https://github.com/hk212z89zzz-create/green-longan.git
-   cd green-longan
+   git clone https://github.com/hk212z89zzz-create/Green-longan-.git
+   cd Green-longan-
    npm install
    cp .env.example .env
    ```
@@ -5396,7 +5396,7 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
                   Mở ứng dụng chính
                 </a>
                 <a
-                  href="https://github.com/hk212z89zzz-create/green-longan"
+                  href="https://github.com/hk212z89zzz-create/Green-longan-"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="btn-secondary"
@@ -5693,7 +5693,7 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
             Ứng dụng chính
           </a>
           <a
-            href="https://github.com/hk212z89zzz-create/green-longan"
+            href="https://github.com/hk212z89zzz-create/Green-longan-"
             target="_blank"
             rel="noopener noreferrer"
             data-i18n="footerRepo"
@@ -6627,7 +6627,7 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
 | Tên sản phẩm | **Nhãn Xanh** — Dự án thử nghiệm hỗ trợ sàng lọc sớm một số bệnh trên cây nhãn & cung cấp thông tin tham khảo song ngữ |
 | Lối vào hướng dẫn dễ dùng (`/de-dung/`) | Chạy trực tiếp từ cùng mã nguồn ứng dụng chính *(giữ hướng dẫn 5 bước có hỗ trợ giảm chuyển động)* |
 | Trang giới thiệu tĩnh (`/gioi-thieu/`) | Mã nguồn tại `docs/index.html` *(thuần thông tin, không chạy AI trực tiếp tại đó, kèm công bố minh bạch 5 công cụ AI hỗ trợ)* |
-| Kho mã nguồn mở (MIT) | [https://github.com/hk212z89zzz-create/green-longan](https://github.com/hk212z89zzz-create/green-longan) |
+| Kho mã nguồn mở (MIT) | [https://github.com/hk212z89zzz-create/Green-longan-](https://github.com/hk212z89zzz-create/Green-longan-) |
 | Tên đội thi | `[Đội tự điền]` |
 | Thành viên đội (02–05 HS THPT) | `[Họ tên – Lớp – Vai trò của từng thành viên]` |
 | Trường THPT | `[Đội tự điền]` |
@@ -6747,7 +6747,7 @@ Sản phẩm tích hợp **AI hoạt động thực tế trong thời gian chạ
 
 **Cuộc thi:** Giải vô địch Zenius National Championship 2026–2027 (VSAR)  
 **Bảng thi:** Bảng A (THPT) — Vòng Loại (Tháng 01/2027)  
-**Phiên bản:** `v0.4.1` (Thử nghiệm) — **Kho mã nguồn mở (MIT):** [https://github.com/hk212z89zzz-create/green-longan](https://github.com/hk212z89zzz-create/green-longan)  
+**Phiên bản:** `v0.4.1` (Thử nghiệm) — **Kho mã nguồn mở (MIT):** [https://github.com/hk212z89zzz-create/Green-longan-](https://github.com/hk212z89zzz-create/Green-longan-)  
 **Ghi chú triển khai:** Các đường dẫn `/`, `/de-dung/` và `/gioi-thieu/` chạy trực tiếp từ cùng mã nguồn này.  
 **Căn cứ thể lệ:** Mục I.6 (*Minh bạch, khai báo hỗ trợ và xác minh sản phẩm của học sinh*) và Mục IV (*Quy định chung về an toàn và kỹ thuật*).
 
@@ -6859,7 +6859,7 @@ Nhãn Xanh **không** sử dụng ảnh do AI vẽ làm mẫu kiểm tra. Toàn 
     <script type="text/javascript">
       // Single Page App redirect for static GitHub Pages / Netlify / Vercel hosting
       var l = window.location;
-      var pathSegmentsToKeep = 0; // Set to 1 if hosting under a GitHub Pages subpath repo (e.g. /green-longan/)
+      var pathSegmentsToKeep = 0; // Set to 1 if hosting under a GitHub Pages subpath repo (e.g. /Green-longan-/)
       var pathSegments = l.pathname.split('/').slice(1);
       var baseHref = l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
         pathSegments.slice(0, pathSegmentsToKeep).join('/');

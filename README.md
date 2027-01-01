@@ -73,8 +73,8 @@ Nhóm xin ghi rõ các công cụ AI đã hỗ trợ trong từng chặng để 
 
 ### Chạy thử tại máy (Local)
 ```bash
-git clone https://github.com/hk212z89zzz-create/green-longan.git
-cd green-longan
+git clone https://github.com/hk212z89zzz-create/Green-longan-.git
+cd Green-longan-
 npm install
 cp .env.example .env
 # Chỉ điền các biến bạn thực sự cần trong .env (không commit tệp .env)
@@ -154,8 +154,8 @@ To stay transparent with reviewers and the community, here are the 5 AI tools th
 - **Stack:** React 19, Vite 8, TypeScript, Tailwind CSS v4, `vite-plugin-pwa`, Express (`server.ts`, port `3000`), optional TensorFlow.js MobileNetV2, and hardened write-only Firestore (`screening_submissions`).
 - **Setup & checks:**
   ```bash
-  git clone https://github.com/hk212z89zzz-create/green-longan.git
-  cd green-longan
+  git clone https://github.com/hk212z89zzz-create/Green-longan-.git
+  cd Green-longan-
   npm install
   cp .env.example .env
   npm run dev

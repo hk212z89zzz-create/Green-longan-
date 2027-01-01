@@ -17,7 +17,7 @@
 | Tên sản phẩm | **Nhãn Xanh** — Dự án thử nghiệm hỗ trợ sàng lọc sớm một số bệnh trên cây nhãn & cung cấp thông tin tham khảo song ngữ |
 | Lối vào hướng dẫn dễ dùng (`/de-dung/`) | Chạy trực tiếp từ cùng mã nguồn ứng dụng chính *(giữ hướng dẫn 5 bước có hỗ trợ giảm chuyển động)* |
 | Trang giới thiệu tĩnh (`/gioi-thieu/`) | Mã nguồn tại `docs/index.html` *(thuần thông tin, không chạy AI trực tiếp tại đó, kèm công bố minh bạch 5 công cụ AI hỗ trợ)* |
-| Kho mã nguồn mở (MIT) | [https://github.com/hk212z89zzz-create/green-longan](https://github.com/hk212z89zzz-create/green-longan) |
+| Kho mã nguồn mở (MIT) | [https://github.com/hk212z89zzz-create/Green-longan-](https://github.com/hk212z89zzz-create/Green-longan-) |
 | Tên đội thi | `[Đội tự điền]` |
 | Thành viên đội (02–05 HS THPT) | `[Họ tên – Lớp – Vai trò của từng thành viên]` |
 | Trường THPT | `[Đội tự điền]` |
