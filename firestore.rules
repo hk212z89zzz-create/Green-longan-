@@ -1,0 +1,304 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLabel(val) {
+      return val is string
+        && (val == 'choi_rong' || val == 'healthy' || val == 'khong_phai_la_nhan');
+    }
+
+    function isValidStatus(val) {
+      return val is string
+        && (val == 'ok' || val == 'uncertain' || val == 'not_leaf');
+    }
+
+    function isValidEngine(val) {
+      return val is string
+        && (val == 'mobilenet_tfjs' || val == 'cloud_ai' || val == 'hybrid');
+    }
+
+    function isValidSubmissionKind(val) {
+      return val is string
+        && (val == 'initial' || val == 'follow_up' || val == 'cross_check');
+    }
+
+    function isValidDeviceKind(val) {
+      return val is string
+        && (val == 'mobile' || val == 'tablet' || val == 'desktop');
+    }
+
+    function isValidConfidence(val) {
+      return val is number && val >= 0 && val <= 1;
+    }
+
+    function isValidFollowUpAnswer(val) {
+      return val is string && (val == 'yes' || val == 'no' || val == 'unknown');
+    }
+
+    function isValidFollowUpAnswers(ans) {
+      return ans is map
+        && ans.size() <= 4
+        && ans.keys().hasOnly([
+          'la_non_chum',
+          'choi_bien_dang',
+          'trieu_chung_khac',
+          'da_kiem_tra'
+        ])
+        && (!('la_non_chum' in ans) || isValidFollowUpAnswer(ans.la_non_chum))
+        && (!('choi_bien_dang' in ans) || isValidFollowUpAnswer(ans.choi_bien_dang))
+        && (!('trieu_chung_khac' in ans) || isValidFollowUpAnswer(ans.trieu_chung_khac))
+        && (!('da_kiem_tra' in ans) || isValidFollowUpAnswer(ans.da_kiem_tra));
+    }
+
+    function isValidObsItem(val) {
+      return val is string && val.size() >= 1 && val.size() <= 280;
+    }
+
+    function isValidObservations(list) {
+      return list is list
+        && list.size() <= 6
+        && (list.size() <= 0 || isValidObsItem(list[0]))
+        && (list.size() <= 1 || isValidObsItem(list[1]))
+        && (list.size() <= 2 || isValidObsItem(list[2]))
+        && (list.size() <= 3 || isValidObsItem(list[3]))
+        && (list.size() <= 4 || isValidObsItem(list[4]))
+        && (list.size() <= 5 || isValidObsItem(list[5]));
+    }
+
+    function isValidPreviewDataUrl(url) {
+      return url is string
+        && url.size() >= 64
+        && url.size() <= 105000
+        && url.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
+    }
+
+    function isValidScreeningSubmission(data) {
+      return data is map
+        && data.keys().hasAll([
+          'submissionKind',
+          'label',
+          'confidence',
+          'status',
+          'engine',
+          'observations',
+          'consentGiven',
+          'isSample',
+          'deviceKind',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'submissionKind',
+          'parentSubmissionId',
+          'label',
+          'confidence',
+          'status',
+          'engine',
+          'observations',
+          'followUpAnswers',
+          'finalLabelAfterFollowUp',
+          'crossCheckLabel',
+          'crossCheckConfidence',
+          'previewDataUrl',
+          'consentGiven',
+          'isSample',
+          'deviceKind',
+          'createdAt'
+        ])
+        && isValidSubmissionKind(data.submissionKind)
+        && (!('parentSubmissionId' in data) || (
+          data.parentSubmissionId is string
+          && data.parentSubmissionId.size() >= 4
+          && data.parentSubmissionId.size() <= 128
+          && data.parentSubmissionId.matches('^[a-zA-Z0-9_\\-]+$')
+        ))
+        && isValidLabel(data.label)
+        && isValidConfidence(data.confidence)
+        && isValidStatus(data.status)
+        && isValidEngine(data.engine)
+        && isValidObservations(data.observations)
+        && (!('followUpAnswers' in data) || isValidFollowUpAnswers(data.followUpAnswers))
+        && (!('finalLabelAfterFollowUp' in data) || isValidLabel(data.finalLabelAfterFollowUp))
+        && (!('crossCheckLabel' in data) || isValidLabel(data.crossCheckLabel))
+        && (!('crossCheckConfidence' in data) || isValidConfidence(data.crossCheckConfidence))
+        && (!('previewDataUrl' in data) || isValidPreviewDataUrl(data.previewDataUrl))
+        && data.consentGiven is bool
+        && data.consentGiven == true
+        && data.isSample is bool
+        && data.isSample == false
+        && isValidDeviceKind(data.deviceKind)
+        && data.createdAt == request.time
+        && (!('parentSubmissionId' in data) || exists(/databases/$(database)/documents/screening_submissions/$(data.parentSubmissionId)));
+    }
+
+    // Write-only consented screening contributions (no public read/list/update/delete)
+    match /screening_submissions/{submissionId} {
+      allow create: if isValidId(submissionId) && isValidScreeningSubmission(incoming());
+      allow get, list, update, delete: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedGoogleUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 160;
+    }
+
+    // Trusted UID marker documents managed only from Firebase Console (never writable by clients).
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedGoogleUser() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    function isReportReceiverAdmin() {
+      return isVerifiedGoogleUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidReportCategory(val) {
+      return val is string
+        && (val == 'bug' || val == 'wrong_scan' || val == 'wrong_answer' || val == 'suggestion' || val == 'other');
+    }
+
+    function isValidReportLanguage(val) {
+      return val is string && (val == 'vi' || val == 'en');
+    }
+
+    function isValidReportStatus(val) {
+      return val is string && (val == 'new' || val == 'reviewed' || val == 'resolved');
+    }
+
+    function isValidUserReport(data) {
+      return data is map
+        && data.keys().hasAll([
+          'category',
+          'rating',
+          'message',
+          'language',
+          'deviceKind',
+          'includeContext',
+          'consentGiven',
+          'receiverInbox',
+          'receiverStatus',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'category',
+          'rating',
+          'message',
+          'language',
+          'deviceKind',
+          'includeContext',
+          'contextSummary',
+          'consentGiven',
+          'senderUid',
+          'senderEmail',
+          'senderName',
+          'receiverInbox',
+          'receiverEmail',
+          'receiverStatus',
+          'receiverNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidReportCategory(data.category)
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.message is string
+        && data.message.size() <= 600
+        && isValidReportLanguage(data.language)
+        && isValidDeviceKind(data.deviceKind)
+        && data.includeContext is bool
+        && (!('contextSummary' in data) || (
+          data.contextSummary is string
+          && data.contextSummary.size() >= 1
+          && data.contextSummary.size() <= 280
+        ))
+        && data.consentGiven is bool
+        && data.consentGiven == true
+        && (!('senderUid' in data) || (
+          data.senderUid is string
+          && data.senderUid.size() >= 1
+          && data.senderUid.size() <= 128
+        ))
+        && (!('senderEmail' in data) || (
+          data.senderEmail is string
+          && data.senderEmail.size() >= 3
+          && data.senderEmail.size() <= 160
+        ))
+        && (!('senderName' in data) || (
+          data.senderName is string
+          && data.senderName.size() >= 1
+          && data.senderName.size() <= 80
+        ))
+        && data.receiverInbox is string
+        && data.receiverInbox == 'project_inbox'
+        && (!('receiverEmail' in data) || (
+          data.receiverEmail is string
+          && data.receiverEmail.size() >= 3
+          && data.receiverEmail.size() <= 160
+        ))
+        && isValidReportStatus(data.receiverStatus)
+        && (!('receiverNote' in data) || (
+          data.receiverNote is string
+          && data.receiverNote.size() <= 400
+        ));
+    }
+
+    // Simplified write-only anonymous feedback: anyone can submit without signing in;
+    // only authorized /admins/{uid} maintainers can read, triage, update status, or delete.
+    match /user_reports/{reportId} {
+      allow create: if isValidId(reportId)
+        && isValidUserReport(incoming())
+        && !('senderUid' in incoming())
+        && !('senderEmail' in incoming())
+        && !('senderName' in incoming())
+        && !('receiverEmail' in incoming())
+        && incoming().receiverInbox == 'project_inbox'
+        && incoming().receiverStatus == 'new'
+        && !('receiverNote' in incoming())
+        && !('updatedAt' in incoming())
+        && incoming().createdAt == request.time;
+
+      allow get, list: if isReportReceiverAdmin();
+
+      allow update: if isValidId(reportId)
+        && isReportReceiverAdmin()
+        && isValidUserReport(incoming())
+        && incoming().createdAt == resource.data.createdAt
+        && incoming().category == resource.data.category
+        && incoming().rating == resource.data.rating
+        && incoming().message == resource.data.message
+        && incoming().updatedAt == request.time
+        && incoming().diff(resource.data).affectedKeys().hasOnly([
+          'receiverStatus',
+          'receiverNote',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(reportId) && isReportReceiverAdmin();
+    }
+  }
+}

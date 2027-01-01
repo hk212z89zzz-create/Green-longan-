@@ -1,0 +1,26 @@
+name: Verify Nhãn Xanh
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci --no-audit --no-fund
+
+      - name: Run full verification (tsc, firestore rules, 55 tests, build)
+        run: npm run verify
