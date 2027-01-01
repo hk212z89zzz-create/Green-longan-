@@ -78,14 +78,29 @@ export function SampleSimulationPanel({
   );
   const [runningId, setRunningId] = useState<string | null>(null);
   const [runningAll, setRunningAll] = useState(false);
-  const [availableSamples, setAvailableSamples] = useState<Set<string>>(() => new Set());
+  const [availableSamples, setAvailableSamples] = useState<Set<string> | null>(null);
+  const [failedSamples, setFailedSamples] = useState<Set<string>>(() => new Set());
+
+  const isSampleAvailable = (src: string): boolean => {
+    if (failedSamples.has(src)) return false;
+    return availableSamples ? availableSamples.has(src) : true;
+  };
+
+  const markSampleFailed = (src: string) => {
+    setFailedSamples((prev) => {
+      if (prev.has(src)) return prev;
+      const next = new Set(prev);
+      next.add(src);
+      return next;
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/samples/manifest", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : { files: [] }))
-      .then((data: { files?: string[] }) => {
-        if (!cancelled && Array.isArray(data?.files)) {
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { files?: string[] } | null) => {
+        if (!cancelled && data && Array.isArray(data.files)) {
           setAvailableSamples(new Set(data.files));
         }
       })
@@ -296,11 +311,12 @@ export function SampleSimulationPanel({
                       className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#E4DCCB] bg-white"
                     >
                       <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE0]">
-                        {availableSamples.has(item.src) ? (
+                        {isSampleAvailable(item.src) ? (
                           <img
                             src={item.src}
                             alt={isEn ? item.captionEn : item.captionVi}
                             referrerPolicy="no-referrer"
+                            onError={() => markSampleFailed(item.src)}
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -369,7 +385,7 @@ export function SampleSimulationPanel({
                         <div className="mt-auto grid grid-cols-2 gap-1.5 pt-1">
                           <button
                             type="button"
-                            disabled={isBusy || runningAll || !availableSamples.has(item.src)}
+                            disabled={isBusy || runningAll || !isSampleAvailable(item.src)}
                             onClick={() => void runSingleSimulation(item)}
                             className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-[#CFC4AE] bg-[#FBF8F1] px-2 text-xs font-semibold text-[#1F241E] transition hover:bg-[#F3EDE0] disabled:opacity-50"
                           >
@@ -382,7 +398,7 @@ export function SampleSimulationPanel({
                           </button>
                           <button
                             type="button"
-                            disabled={!availableSamples.has(item.src)}
+                            disabled={!isSampleAvailable(item.src)}
                             onClick={() => onSelectSample(toFarmerSample(item))}
                             className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg bg-[#24613A] px-2 text-xs font-semibold text-white transition hover:bg-[#1B4B2C] disabled:opacity-50"
                           >
@@ -440,17 +456,18 @@ export function SampleSimulationPanel({
                   <button
                     key={item.id}
                     type="button"
-                    disabled={!availableSamples.has(item.src)}
+                    disabled={!isSampleAvailable(item.src)}
                     onClick={() => onSelectSample(toFarmerSample(item))}
                     className="group min-w-0 overflow-hidden rounded-xl border border-[#E4DCCB] bg-[#FBF8F1] text-left transition hover:border-[#24613A] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3EDE0]">
-                      {availableSamples.has(item.src) ? (
+                      {isSampleAvailable(item.src) ? (
                         <img
                           src={item.src}
                           alt={isEn ? item.captionEn : item.captionVi}
                           referrerPolicy="no-referrer"
                           loading="lazy"
+                          onError={() => markSampleFailed(item.src)}
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       ) : (

@@ -1051,18 +1051,6 @@ function checkConsultRateLimit(
   lang: "vi" | "en"
 ): boolean {
   const now = Date.now();
-  refreshDailyAiUsageDay(now);
-  if (dailyAiUsage.count >= GOOGLE_AI_DAILY_LIMIT_MAX) {
-    res.status(429).json({
-      errorCode: "daily_quota_reached",
-      fallbackToLocal: true,
-      error:
-        lang === "en"
-          ? "Today's shared Google AI quota is reached. Switching to the offline 100M bank."
-          : "Hạn mức Google AI dùng chung hôm nay đã đạt trần. Hệ thống tạm chuyển về kho 100 triệu tình huống trên máy.",
-    });
-    return false;
-  }
   if (consultRequestBuckets.size > 2000) {
     for (const [k, v] of consultRequestBuckets.entries()) {
       if (v.resetAt <= now) consultRequestBuckets.delete(k);
@@ -1090,6 +1078,11 @@ function checkConsultRateLimit(
   }
   entry.count += 1;
   return true;
+}
+
+function hasDailyGoogleAiQuota(): boolean {
+  refreshDailyAiUsageDay(Date.now());
+  return dailyAiUsage.count < GOOGLE_AI_DAILY_LIMIT_MAX;
 }
 
 function consumeDailyGoogleAiQuota(
@@ -1449,7 +1442,7 @@ app.post("/api/bridge/connect", async (req, res) => {
       ok: true,
       status: "active",
       checkedAt,
-      model: "gemini-helium",
+      model: "gemini-3.5-flash-lite",
       capabilities: { gemini: true, googleSearch, urlContext },
       message:
         lang === "en"
@@ -2136,7 +2129,8 @@ app.post("/api/external/plant-reference", async (req, res) => {
       isGoogleToolAvailableForKey(apiKey, "url_context")
   );
 
-  if (ai && apiKey && canTrySearch && consumeDailyGoogleAiQuota(res, lang)) {
+  if (ai && apiKey && canTrySearch && hasDailyGoogleAiQuota()) {
+    dailyAiUsage.count += 1;
     try {
       const tools: Array<{ type: "google_search" | "url_context" }> = [
         { type: "google_search" },
@@ -2230,13 +2224,23 @@ app.post("/api/external/plant-reference", async (req, res) => {
 });
 
 const TRAIN_BATCH_RATE_WINDOW_MS = 10 * 60 * 1000;
-const TRAIN_BATCH_RATE_MAX = 15;
+const TRAIN_BATCH_RATE_MAX_DEV = 15;
+const TRAIN_BATCH_BASIC_WINDOW_MS = 15 * 60 * 1000;
+const TRAIN_BATCH_RATE_MAX_BASIC = 4;
+const TRAIN_BATCH_BASIC_DAILY_MAX = 40;
+const BASIC_TRAIN_MAX_SEEDS = 5;
+const DEV_TRAIN_MAX_SEEDS = 8;
 const trainBatchRateBuckets = new Map<string, { count: number; resetAt: number }>();
+let basicTrainDailyUsage = {
+  day: new Date().toISOString().slice(0, 10),
+  count: 0,
+};
 
 function checkTrainBatchRateLimit(
   req: express.Request,
   res: express.Response,
-  lang: "vi" | "en"
+  lang: "vi" | "en",
+  isDev: boolean
 ): boolean {
   const now = Date.now();
   if (trainBatchRateBuckets.size > 2000) {
@@ -2244,27 +2248,49 @@ function checkTrainBatchRateLimit(
       if (v.resetAt <= now) trainBatchRateBuckets.delete(k);
     }
   }
-  const key = getClientIp(req);
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (basicTrainDailyUsage.day !== today) {
+    basicTrainDailyUsage = { day: today, count: 0 };
+  }
+  if (!isDev && basicTrainDailyUsage.count >= TRAIN_BATCH_BASIC_DAILY_MAX) {
+    res.status(429).json({
+      ok: false,
+      errorCode: "basic_daily_limit_reached",
+      error:
+        lang === "en"
+          ? "Today's shared basic training limit is reached. You can still teach answers manually or train leaf photos locally."
+          : "Lượt tự luyện Google AI cơ bản hôm nay đã đạt giới hạn chung. Bạn vẫn có thể tự sửa câu trả lời và luyện ảnh lá ngay trên máy nhé.",
+    });
+    return false;
+  }
+
+  const windowMs = isDev ? TRAIN_BATCH_RATE_WINDOW_MS : TRAIN_BATCH_BASIC_WINDOW_MS;
+  const maxRequests = isDev ? TRAIN_BATCH_RATE_MAX_DEV : TRAIN_BATCH_RATE_MAX_BASIC;
+  const key = `${isDev ? "dev" : "basic"}:${getClientIp(req)}`;
   const bucket = trainBatchRateBuckets.get(key);
   if (!bucket || now >= bucket.resetAt) {
     trainBatchRateBuckets.set(key, {
       count: 1,
-      resetAt: now + TRAIN_BATCH_RATE_WINDOW_MS,
+      resetAt: now + windowMs,
     });
+    if (!isDev) basicTrainDailyUsage.count += 1;
     return true;
   }
-  if (bucket.count >= TRAIN_BATCH_RATE_MAX) {
+  if (bucket.count >= maxRequests) {
+    const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    res.setHeader("Retry-After", String(retryAfterSec));
     res.status(429).json({
       ok: false,
       errorCode: "rate_limited",
       error:
         lang === "en"
-          ? "Training batch limit reached for now. Please try again in a few minutes."
-          : "Đã đạt giới hạn tạo lô luyện tập tạm thời. Bạn thử lại sau vài phút nhé.",
+          ? `Training batch limit reached for now. Please try again in ${retryAfterSec}s.`
+          : `Đã đạt giới hạn tạo lô luyện tập tạm thời. Bạn thử lại sau ${retryAfterSec} giây nhé.`,
     });
     return false;
   }
   bucket.count += 1;
+  if (!isDev) basicTrainDailyUsage.count += 1;
   return true;
 }
 
@@ -2284,18 +2310,10 @@ const TRAIN_STYLE_GUIDE: Record<string, string> = {
 app.post("/api/bridge/train-batch", async (req, res) => {
   const body = getPlainBody(req.body);
   const lang: "vi" | "en" = body.language === "en" ? "en" : "vi";
-  if (!verifyDevSession(req)) {
-    res.status(401).json({
-      ok: false,
-      errorCode: "unauthorized",
-      error:
-        lang === "en"
-          ? "Dev Mode session required for batch training."
-          : "Cần phiên chế độ kỹ thuật (Dev Mode) hợp lệ để chạy luyện tập hàng loạt.",
-    });
-    return;
-  }
-  if (!checkTrainBatchRateLimit(req, res, lang)) return;
+  const isDev = Boolean(verifyDevSession(req));
+  const tier: "dev" | "basic" = isDev ? "dev" : "basic";
+  const maxSeeds = isDev ? DEV_TRAIN_MAX_SEEDS : BASIC_TRAIN_MAX_SEEDS;
+  if (!checkTrainBatchRateLimit(req, res, lang, isDev)) return;
 
   const ai = getServerGeminiClient();
   if (!ai) {
@@ -2310,7 +2328,7 @@ app.post("/api/bridge/train-batch", async (req, res) => {
     return;
   }
 
-  const rawSeeds = Array.isArray(body.seeds) ? body.seeds.slice(0, 8) : [];
+  const rawSeeds = Array.isArray(body.seeds) ? body.seeds.slice(0, maxSeeds) : [];
   const seeds = rawSeeds
     .map((s, idx) => {
       if (!s || typeof s !== "object") return null;
@@ -2523,6 +2541,8 @@ app.post("/api/bridge/train-batch", async (req, res) => {
 
   res.json({
     ok: true,
+    tier,
+    pendingReviewOnly: true,
     model: usedModel,
     generatedBy: usedModel,
     totalGenerated: rawItems.length,
@@ -2540,7 +2560,11 @@ app.get("/api/bridge/manifest", (_req, res) => {
     version: "0.4.1",
     aiMode: geminiReady ? "manual_google_bridge" : "local_100m_unified",
     wifiAutoSupported: true,
+    autoWifiDefault: true,
     selfPlayTrainingEnabled: geminiReady,
+    publicBasicTrainingEnabled: geminiReady,
+    basicTrainMaxBatch: BASIC_TRAIN_MAX_SEEDS,
+    devTrainMaxBatch: DEV_TRAIN_MAX_SEEDS,
     cloudAiRemoved: !geminiReady,
     geminiConsultConfigured: geminiReady,
     googleSearchAvailable: geminiReady && isGoogleToolAvailableForKey(apiKey, "google_search"),

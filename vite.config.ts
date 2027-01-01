@@ -48,7 +48,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg,webp}'],
-          globIgnores: ['**/data/faq_10000/**'],
+          globIgnores: ['**/data/faq_10000/**', '**/assets/aistudio/**'],
           navigateFallbackDenylist: [
             /^\/api\//,
             /^\/nhan-xanh-.*\.(zip|txt)$/i,
@@ -120,6 +120,10 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const distAiStudio = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distAiStudio)) {
+            fs.rmSync(distAiStudio, {recursive: true, force: true});
+          }
         },
       },
     ],
@@ -149,7 +153,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

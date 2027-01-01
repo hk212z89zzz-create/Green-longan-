@@ -18,6 +18,13 @@ import {
 } from "../src/shared/webCommands.ts";
 import { buildTrainingManifestCsv } from "../src/shared/training.ts";
 import { buildUserReportsCsv } from "../src/shared/userReports.ts";
+import {
+  AUTO_BRIDGE_DEFAULT_ENABLED,
+  BASIC_TRAIN_MAX_BATCH,
+  DEV_TRAIN_MAX_BATCH,
+  resolveTrainBatchTierLimit,
+} from "../src/shared/selfPlayTrainer.ts";
+import { validateAndScreenLearnedCandidate } from "../src/shared/trainableKnowledge.ts";
 
 test("validateWebCommand accepts only the 7 allowlisted commands", () => {
   assert.deepEqual(validateWebCommand({ type: "open_camera" }), {
@@ -279,4 +286,74 @@ test("Training manifest and user report CSV exports neutralize formula triggers 
   ]);
   assert.ok(reportCsv.includes("' =HYPERLINK"), "Whitespace-prefixed formula in report message must be neutralized");
   assert.ok(reportCsv.includes("'@SUM(1,1)"), "Leading '@' in receiverNote must be neutralized");
+});
+
+test("Wi-Fi auto-bridge defaults ON and tiered self-play batch limits enforce public vs Dev caps", () => {
+  assert.equal(AUTO_BRIDGE_DEFAULT_ENABLED, true);
+  assert.equal(BASIC_TRAIN_MAX_BATCH, 5);
+  assert.equal(DEV_TRAIN_MAX_BATCH, 8);
+
+  assert.deepEqual(resolveTrainBatchTierLimit(false, 8), {
+    tier: "basic",
+    maxBatch: 5,
+    effectiveCount: 5,
+  });
+  assert.deepEqual(resolveTrainBatchTierLimit(false, 3), {
+    tier: "basic",
+    maxBatch: 5,
+    effectiveCount: 3,
+  });
+  assert.deepEqual(resolveTrainBatchTierLimit(false, 0), {
+    tier: "basic",
+    maxBatch: 5,
+    effectiveCount: 1,
+  });
+  assert.deepEqual(resolveTrainBatchTierLimit(true, 12), {
+    tier: "dev",
+    maxBatch: 8,
+    effectiveCount: 8,
+  });
+  assert.deepEqual(resolveTrainBatchTierLimit(true, 6), {
+    tier: "dev",
+    maxBatch: 8,
+    effectiveCount: 6,
+  });
+});
+
+test("Learned candidate safety screening routes Google AI drafts to pending and blocks pesticide dosages", () => {
+  const safeDraft = validateAndScreenLearnedCandidate(
+    {
+      category: "disease",
+      qVi: "Dấu hiệu sớm của bệnh chổi rồng trên cây nhãn?",
+      aVi:
+        "Đọt non thường mọc chùm dày, lá nhỏ biến dạng và xanh nhạt. Bạn nên liên hệ cán bộ khuyến nông địa phương để kiểm tra chính xác.",
+      synonyms: ["choi rong", "dot non xoan"],
+    },
+    { defaultSource: "gemini_bridge", defaultStatus: "pending" }
+  );
+  assert.equal(safeDraft.ok, true);
+  assert.equal(safeDraft.record.status, "pending");
+  assert.equal(safeDraft.record.source, "gemini_bridge");
+
+  const unsafeDosage = validateAndScreenLearnedCandidate(
+    {
+      category: "disease",
+      qVi: "Cách pha thuốc trị chổi rồng?",
+      aVi: "Bạn pha 20 ml thuốc sâu vào 16 lít nước rồi phun khắp vườn.",
+    },
+    { defaultSource: "gemini_bridge", defaultStatus: "pending" }
+  );
+  assert.equal(unsafeDosage.ok, false);
+  assert.equal(unsafeDosage.record.status, "blocked");
+
+  const wrongSpelling = validateAndScreenLearnedCandidate(
+    {
+      category: "guidance",
+      qVi: "Khi nghi ngờ bệnh chổi rồng nên làm gì?",
+      aVi: "Tôi khuyên dùng cách đánh dấu cành sớm rồi hỏi cán bộ xã.",
+    },
+    { defaultSource: "gemini_bridge", defaultStatus: "pending" }
+  );
+  assert.equal(wrongSpelling.ok, false);
+  assert.equal(wrongSpelling.record.status, "blocked");
 });

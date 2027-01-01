@@ -7,6 +7,7 @@ import {
   CloudSun,
   FlaskConical,
   Flag,
+  GraduationCap,
   HelpCircle,
   Info,
   Leaf,
@@ -133,6 +134,8 @@ interface FieldJournalShellProps {
   onOpenGuide: () => void;
   onOpenAbout: () => void;
   onOpenReport: () => void;
+  onOpenTrainingCenter?: () => void;
+  pendingReviewCount?: number;
   onOpenChatSidebar?: () => void;
   onQuickCamera?: () => void;
   activeSourceCount: number;
@@ -156,6 +159,8 @@ export function FieldJournalShell({
   onOpenGuide,
   onOpenAbout,
   onOpenReport,
+  onOpenTrainingCenter,
+  pendingReviewCount = 0,
   onOpenChatSidebar,
   onQuickCamera,
   activeSourceCount,
@@ -357,6 +362,25 @@ export function FieldJournalShell({
                 </span>
               </button>
 
+              {onOpenTrainingCenter ? (
+                <button
+                  type="button"
+                  data-testid="sidebar-training-center-btn"
+                  onClick={onOpenTrainingCenter}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-[#1F241E] transition-colors hover:bg-[#FBF8F1]"
+                >
+                  <GraduationCap className="h-4 w-4 shrink-0 text-[#24613A]" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {isEn ? "AI Training Center" : "Trung tâm luyện AI"}
+                  </span>
+                  {pendingReviewCount > 0 ? (
+                    <span className="shrink-0 text-xs font-semibold text-[#9A3412] tabular-nums">
+                      {pendingReviewCount}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+
               <button
                 type="button"
                 onClick={onOpenAbout}
@@ -449,7 +473,7 @@ export function FieldJournalShell({
       {/* Main Notebook Paper Column */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
         {/* Slim 3-Zone Notebook Masthead (Mobile <= 48px, Desktop 48px) */}
-        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#E4DCCB] bg-[#FBF8F1]/90 px-3 sm:px-5">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#E4DCCB] bg-[#FBF8F1]/90 px-2.5 sm:gap-3 sm:px-5">
           {/* Zone 1: Brand / Chapter Title */}
           <div className="relative flex min-w-0 items-center gap-2">
             <button
@@ -518,14 +542,15 @@ export function FieldJournalShell({
           </div>
 
           {/* Zone 3: Concise Controls */}
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {activeTab === "chat" && onOpenChatSidebar ? (
               <button
                 type="button"
                 onClick={onOpenChatSidebar}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#E4DCCB] bg-white px-2.5 text-xs font-medium text-[#1F241E] hover:bg-[#F3EDE0] md:hidden"
+                aria-label={isEn ? "Chat threads" : "Lịch sử trò chuyện"}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-[#E4DCCB] bg-white px-2 text-xs font-medium text-[#1F241E] hover:bg-[#F3EDE0] md:hidden"
               >
-                <PanelLeftOpen className="h-3.5 w-3.5 text-[#24613A]" />
+                <PanelLeftOpen className="h-3.5 w-3.5 shrink-0 text-[#24613A]" />
                 <span className="whitespace-nowrap">
                   {isEn ? "Threads" : "Lịch sử"}
                 </span>
@@ -536,7 +561,9 @@ export function FieldJournalShell({
               type="button"
               onClick={onOpenSources}
               aria-label={isEn ? "Sources & weather" : "Nguồn & Thời tiết"}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] lg:hidden"
+              className={`h-8 w-8 items-center justify-center rounded-md text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] lg:hidden ${
+                activeTab === "chat" ? "hidden sm:inline-flex" : "inline-flex"
+              }`}
             >
               <CloudSun className="h-4 w-4" />
             </button>
@@ -545,7 +572,7 @@ export function FieldJournalShell({
               type="button"
               onClick={() => onSelectTab("awareness")}
               aria-label={isEn ? "True/False Lab & File Reader" : "Kiểm thử Đúng/Sai & Đọc tệp"}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-md md:hidden ${
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-md md:hidden ${
                 activeTab === "awareness"
                   ? "bg-[#E7F1EA] text-[#1B4B2C]"
                   : "text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E]"
@@ -559,7 +586,7 @@ export function FieldJournalShell({
               onClick={onOpenAbout}
               aria-label={isEn ? "About & main link" : "Giới thiệu & link chính"}
               aria-current={activeTab === "about" ? "page" : undefined}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-md md:hidden ${
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-md md:hidden ${
                 activeTab === "about"
                   ? "bg-[#E7F1EA] text-[#1B4B2C]"
                   : "text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E]"
@@ -568,13 +595,28 @@ export function FieldJournalShell({
               <Info className="h-4 w-4" />
             </button>
 
+            {onOpenTrainingCenter && activeTab !== "chat" ? (
+              <button
+                type="button"
+                onClick={onOpenTrainingCenter}
+                aria-label={
+                  isEn ? "AI Training Center" : "Trung tâm luyện AI"
+                }
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] md:hidden"
+              >
+                <GraduationCap className="h-4 w-4" />
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={onOpenFaq}
               aria-label={
                 isEn ? "Offline Q&A bank" : "Tổ hợp câu hỏi offline"
               }
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] md:hidden"
+              className={`h-8 w-8 items-center justify-center rounded-md text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] md:hidden ${
+                activeTab === "chat" ? "hidden sm:inline-flex" : "inline-flex"
+              }`}
             >
               <BookOpen className="h-4 w-4" />
             </button>
@@ -587,7 +629,7 @@ export function FieldJournalShell({
               aria-label={
                 isEn ? "Switch to Vietnamese" : "Chuyển sang tiếng Anh"
               }
-              className="inline-flex min-h-[38px] items-center rounded-md border border-[#E4DCCB] bg-white px-3 text-xs font-semibold text-[#1B4B2C] hover:bg-[#E7F1EA] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[34px] items-center rounded-md border border-[#E4DCCB] bg-white px-2.5 text-xs font-semibold text-[#1B4B2C] hover:bg-[#E7F1EA] whitespace-nowrap shrink-0 sm:min-h-[38px] sm:px-3"
             >
               {isEn ? "EN" : "VI"}
             </button>

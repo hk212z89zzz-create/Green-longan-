@@ -22,5 +22,5 @@ jobs:
       - name: Install dependencies cleanly
         run: npm ci --legacy-peer-deps --no-audit --no-fund
 
-      - name: Run full verification (tsc, firestore rules, 55 tests, build)
+      - name: Run full verification (tsc, firestore rules, 67 tests, build)
         run: npm run verify

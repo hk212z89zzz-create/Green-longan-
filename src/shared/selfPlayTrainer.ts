@@ -107,6 +107,29 @@ export interface AutoBridgeNetworkState {
 export const DUPLICATE_JACCARD_THRESHOLD = 0.65;
 export const AUTO_APPROVE_SCORE_THRESHOLD = 80;
 export const AUTO_TRAIN_COOLDOWN_MS = 20 * 60 * 1000; // 20 min gentle cadence
+export const AUTO_BRIDGE_DEFAULT_ENABLED = true;
+export const AUTO_BRIDGE_RETRY_DELAY_MS = 45 * 1000;
+export const AUTO_BRIDGE_MAX_RETRIES = 2;
+export const BASIC_TRAIN_MAX_BATCH = 5;
+export const DEV_TRAIN_MAX_BATCH = 8;
+
+export type TrainBatchTier = "basic" | "dev";
+
+export function resolveTrainBatchTierLimit(
+  isDev: boolean,
+  requestedCount: number
+): { tier: TrainBatchTier; maxBatch: number; effectiveCount: number } {
+  const tier: TrainBatchTier = isDev ? "dev" : "basic";
+  const maxBatch = isDev ? DEV_TRAIN_MAX_BATCH : BASIC_TRAIN_MAX_BATCH;
+  const safeRequested = Number.isFinite(requestedCount)
+    ? Math.floor(requestedCount)
+    : 3;
+  return {
+    tier,
+    maxBatch,
+    effectiveCount: Math.max(1, Math.min(maxBatch, safeRequested)),
+  };
+}
 
 const QUESTION_STYLES: readonly TrainingQuestionStyle[] = [
   "short_phone",

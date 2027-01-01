@@ -11,6 +11,7 @@ import {
 } from "../shared/trainableKnowledge.ts";
 import { stripDiacritics } from "../shared/textUtils.ts";
 import { evaluateQueryAnswerQuality } from "../shared/skillBranchEngine.ts";
+import { AUTO_BRIDGE_DEFAULT_ENABLED } from "../shared/selfPlayTrainer.ts";
 import { registerLearnedEntriesInIndex } from "./localAiEngine.ts";
 
 const DB_NAME = "nhan-xanh-learned-knowledge-v1";
@@ -201,6 +202,11 @@ export async function hydrateLocalAiFromLearnedStore(): Promise<number> {
   const approved = entries.filter((e) => e.status === "approved");
   registerLearnedEntriesInIndex(approved);
   return approved.length;
+}
+
+export async function countPendingLearnedEntries(): Promise<number> {
+  const entries = await listLearnedEntries();
+  return entries.filter((e) => e.status === "pending").length;
 }
 
 export async function listGapQuestions(): Promise<BridgeGapQuestion[]> {
@@ -398,13 +404,13 @@ export function markAutoTrainCompleted(ts: number = Date.now()): void {
 }
 
 export function getAutoBridgePreference(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return AUTO_BRIDGE_DEFAULT_ENABLED;
   try {
     const raw = window.localStorage.getItem(LS_AUTO_BRIDGE_PREF_KEY);
-    if (raw === null) return false; // Offline-first default: user activates Google AI bridge manually
+    if (raw === null) return AUTO_BRIDGE_DEFAULT_ENABLED;
     return raw === "1" || raw === "true";
   } catch {
-    return false;
+    return AUTO_BRIDGE_DEFAULT_ENABLED;
   }
 }
 
@@ -442,7 +448,9 @@ export async function autoLearnAndBranchQuery(
     return false;
   }
 
-  const approveImmediately = evalRes.verdict === "approved";
+  // Always route newly auto-captured candidates through the quick-review queue.
+  const approveImmediately = false;
+  const isHighScoreDraft = evalRes.verdict === "approved";
   const now = new Date().toISOString();
   const candidate = {
     id: `branch_${evalRes.branchId}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -460,10 +468,10 @@ export async function autoLearnAndBranchQuery(
       "nhanh_ky_nang",
       evalRes.verdict,
     ],
-    priorityBoost: approveImmediately ? 1.35 : 1.0,
-    helpfulVotes: approveImmediately ? 1 : 0,
+    priorityBoost: isHighScoreDraft ? 1.35 : 1.0,
+    helpfulVotes: isHighScoreDraft ? 1 : 0,
     source: "user_taught" as const,
-    status: approveImmediately ? ("approved" as const) : ("pending" as const),
+    status: "pending" as const,
     seedOrigin: "gap" as const,
     questionStyle: evalRes.branchId,
     rubricScore: {

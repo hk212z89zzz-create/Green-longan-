@@ -53,7 +53,7 @@ def collect_files(root_dir: str) -> Tuple[List[Tuple[str, str]], List[Tuple[str,
             full_path = os.path.join(root, filename)
             rel_path = os.path.relpath(full_path, root_dir).replace(os.sep, "/")
 
-            if rel_path.startswith("public/data/faq_10000/"):
+            if rel_path.startswith("public/data/faq_10000/") or rel_path.startswith("public/assets/aistudio/"):
                 continue
 
             ext = os.path.splitext(filename)[1].lower()

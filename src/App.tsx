@@ -78,6 +78,11 @@ const TrainingStudioModal = lazy(() =>
     default: m.TrainingStudioModal,
   }))
 );
+const BasicTrainingCenterModal = lazy(() =>
+  import("@/src/components/BasicTrainingCenterModal").then((m) => ({
+    default: m.BasicTrainingCenterModal,
+  }))
+);
 import {
   PermissionPromptCard,
   type PermissionDialogState,
@@ -97,13 +102,17 @@ import {
   subscribeAutoBridgeNetwork,
 } from "@/src/lib/wifiBridgeMonitor";
 import {
+  AUTO_BRIDGE_MAX_RETRIES,
+  AUTO_BRIDGE_RETRY_DELAY_MS,
   AUTO_TRAIN_COOLDOWN_MS,
   type AutoBridgeNetworkState,
 } from "@/src/shared/selfPlayTrainer";
 import {
+  countPendingLearnedEntries,
   getAutoBridgePreference,
   getAutoTrainLastRunAt,
   hydrateLocalAiFromLearnedStore,
+  saveLearnedEntry,
   setAutoBridgePreference,
 } from "@/src/lib/learnedKnowledgeDb";
 import { explainLocalScan, runLocalAiQuery } from "@/src/lib/localAiEngine";
@@ -322,6 +331,11 @@ export default function App() {
   const [bridgeState, setBridgeState] =
     useState<BridgeConnectionState>(INITIAL_BRIDGE_STATE);
   const [trainingStudioOpen, setTrainingStudioOpen] = useState(false);
+  const [trainingCenterOpen, setTrainingCenterOpen] = useState(false);
+  const [trainingCenterTab, setTrainingCenterTab] = useState<
+    "selfplay" | "teach" | "vision"
+  >("selfplay");
+  const [pendingReviewCount, setPendingReviewCount] = useState(0);
   const [autoBridgeEnabled, setAutoBridgeEnabled] = useState<boolean>(() =>
     getAutoBridgePreference()
   );
@@ -333,6 +347,8 @@ export default function App() {
     null
   );
   const autoConnectKeyRef = useRef<string>("");
+  const autoRetryTimerRef = useRef<number | null>(null);
+  const autoRetryCountRef = useRef<number>(0);
   const autoTrainInFlightRef = useRef(false);
   const sendInFlightRef = useRef(false);
   const consecutiveBridgeFailuresRef = useRef(0);
@@ -516,7 +532,13 @@ export default function App() {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void import("@/src/lib/learnedKnowledgeDb")
-        .then((m) => m.hydrateLocalAiFromLearnedStore())
+        .then(async (m) => {
+          await m.hydrateLocalAiFromLearnedStore();
+          if (!cancelled) {
+            const pending = await m.countPendingLearnedEntries();
+            setPendingReviewCount(pending);
+          }
+        })
         .catch(() => {
           // Non-blocking optional learned-knowledge hydration.
         });
@@ -579,9 +601,27 @@ export default function App() {
   languageRef.current = language;
   const lastExecutedCommandRef = useRef<WebCommand | null>(null);
 
+  const refreshPendingReviewCount = useCallback(async () => {
+    try {
+      const pending = await countPendingLearnedEntries();
+      setPendingReviewCount(pending);
+    } catch {
+      // Ignore storage read errors cleanly.
+    }
+  }, []);
+
+  const clearAutoRetryTimer = useCallback(() => {
+    if (autoRetryTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(autoRetryTimerRef.current);
+      autoRetryTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     if (!autoBridgeEnabled || !networkState.eligible) {
       autoConnectKeyRef.current = "";
+      autoRetryCountRef.current = 0;
+      clearAutoRetryTimer();
       connectSeqRef.current += 1;
       if (
         bridgeStatusRef.current === "active" ||
@@ -603,25 +643,56 @@ export default function App() {
     }
 
     autoConnectKeyRef.current = connectKey;
-    const seq = ++connectSeqRef.current;
-    const lang = languageRef.current;
-    setBridgeState({
-      status: "connecting",
-      capabilities: { gemini: false, googleSearch: false, urlContext: false },
-      lastCheckedAt: new Date().toISOString(),
-      message:
-        lang === "en"
-          ? `Auto-connecting Google AI (${networkState.labelEn})…`
-          : `Đang tự kết nối Google AI (${networkState.labelVi})…`,
-    });
+    autoRetryCountRef.current = 0;
+    clearAutoRetryTimer();
 
-    void connectGoogleBridge(lang).then((res) => {
-      if (connectSeqRef.current === seq) {
+    const attemptAutoConnect = () => {
+      const seq = ++connectSeqRef.current;
+      const lang = languageRef.current;
+      setBridgeState({
+        status: "connecting",
+        capabilities: { gemini: false, googleSearch: false, urlContext: false },
+        lastCheckedAt: new Date().toISOString(),
+        message:
+          lang === "en"
+            ? `Auto-connecting Google AI (${networkState.labelEn})…`
+            : `Đang tự kết nối Google AI (${networkState.labelVi})…`,
+      });
+
+      void connectGoogleBridge(lang).then((res) => {
+        if (connectSeqRef.current !== seq) return;
         setBridgeState(res);
-      }
-    });
+        if (res.status === "active") {
+          autoRetryCountRef.current = 0;
+          clearAutoRetryTimer();
+          return;
+        }
+        const transient =
+          res.errorCode !== "gemini_key_missing" &&
+          res.errorCode !== "daily_quota_reached";
+        if (
+          transient &&
+          autoRetryCountRef.current < AUTO_BRIDGE_MAX_RETRIES &&
+          typeof window !== "undefined"
+        ) {
+          autoRetryCountRef.current += 1;
+          autoRetryTimerRef.current = window.setTimeout(() => {
+            autoRetryTimerRef.current = null;
+            if (bridgeStatusRef.current === "failed") {
+              attemptAutoConnect();
+            }
+          }, AUTO_BRIDGE_RETRY_DELAY_MS);
+        }
+      });
+    };
+
+    attemptAutoConnect();
+    return () => {
+      clearAutoRetryTimer();
+    };
   }, [
     autoBridgeEnabled,
+    clearAutoRetryTimer,
     networkState.eligible,
     networkState.connectionKind,
     networkState.reasonCode,
@@ -630,9 +701,9 @@ export default function App() {
   ]);
 
   // Gentle background Self-Play Q&A batch when Wi-Fi bridge is active & cooldown elapsed.
+  // All users can run basic batches (max 3/5); candidates always enter Pending Quick Review.
   useEffect(() => {
     if (
-      !devToken ||
       bridgeState.status !== "active" ||
       !autoBridgeEnabled ||
       !networkState.eligible ||
@@ -655,16 +726,17 @@ export default function App() {
       void runSelfPlayTrainingBatch({
         language,
         count: 3,
-        devToken,
+        ...(devToken ? { devToken } : {}),
         topicFilter: "all",
         trigger: "auto_wifi",
       })
         .then((res) => {
           if (res.ok && res.run && res.run.accepted > 0) {
+            void refreshPendingReviewCount();
             setLastBackgroundNotice(
               language === "en"
-                ? `Auto Wi-Fi batch added ${res.run.accepted} scored draft(s) (avg ${res.run.avgScore}/100).`
-                : `Lượt tự luyện trên Wi-Fi đã thêm ${res.run.accepted} cặp mới (điểm TB ${res.run.avgScore}/100).`
+                ? `Auto Wi-Fi batch added ${res.run.accepted} scored draft(s) waiting for quick review (avg ${res.run.avgScore}/100).`
+                : `Lượt tự luyện trên Wi-Fi đã thêm ${res.run.accepted} bản nháp chờ duyệt nhanh (điểm TB ${res.run.avgScore}/100).`
             );
           }
         })
@@ -680,19 +752,28 @@ export default function App() {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", maybeRunGentleBatch);
     };
-  }, [devToken, bridgeState.status, autoBridgeEnabled, networkState.eligible, language]);
+  }, [
+    devToken,
+    bridgeState.status,
+    autoBridgeEnabled,
+    networkState.eligible,
+    language,
+    refreshPendingReviewCount,
+  ]);
 
   const handleToggleAutoBridge = useCallback(
     (next: boolean) => {
       setAutoBridgePreference(next);
       setAutoBridgeEnabled(next);
       autoConnectKeyRef.current = "";
+      autoRetryCountRef.current = 0;
+      clearAutoRetryTimer();
       connectSeqRef.current += 1;
       if (!next) {
         setBridgeState(INITIAL_BRIDGE_STATE);
       }
     },
-    []
+    [clearAutoRetryTimer]
   );
 
   const handleToggleBridge = useCallback(async () => {
@@ -2093,7 +2174,7 @@ export default function App() {
               effectiveQuery,
               bridgeRes.answer,
               effectiveLang
-            );
+            ).then(() => void refreshPendingReviewCount());
           }
           return;
         }
@@ -2259,7 +2340,7 @@ export default function App() {
           effectiveQuery,
           localRes.text,
           effectiveLang
-        );
+        ).then(() => void refreshPendingReviewCount());
       }
 
       if (localRes.suggestOpenReport) {
@@ -2350,6 +2431,83 @@ export default function App() {
     setSidebarMobileOpen(false);
   };
 
+  const handleOpenTrainingCenter = (
+    tab: "selfplay" | "teach" | "vision" = "selfplay"
+  ) => {
+    setTrainingCenterTab(tab);
+    setTrainingCenterOpen(true);
+    setSidebarMobileOpen(false);
+    void refreshPendingReviewCount();
+  };
+
+  const handleTeachMessage = async (params: {
+    messageId: string;
+    questionText: string;
+    answerVi: string;
+    answerEn?: string;
+    synonyms: string[];
+    approveNow: boolean;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const res = await saveLearnedEntry(
+      {
+        category: "disease",
+        titleVi: params.questionText.slice(0, 90),
+        titleEn: (params.answerEn ? params.questionText : params.questionText).slice(0, 90),
+        qVi: params.questionText,
+        qEn: params.questionText,
+        aVi: params.answerVi,
+        aEn: params.answerEn || params.answerVi,
+        synonyms: params.synonyms,
+        keywords: params.synonyms,
+        source: "user_taught",
+      },
+      { approveImmediately: params.approveNow }
+    );
+    if (!res.ok) {
+      return { ok: false, error: res.reason };
+    }
+    await hydrateLocalAiFromLearnedStore();
+    await refreshPendingReviewCount();
+    return { ok: true };
+  };
+
+  const handleSaveScanForTraining = async (params: {
+    messageId: string;
+    scan: ScanResult;
+    label: ActiveClassKey;
+  }): Promise<{ ok: boolean; saved: boolean; totalCount: number }> => {
+    const meta = chatScanMetaRef.current.get(params.messageId);
+    const imageDataUrl = meta?.img.previewDataUrl || params.scan.imageThumb;
+    if (!imageDataUrl) {
+      return { ok: false, saved: false, totalCount: trainingImageCount };
+    }
+    const safeProbs = params.scan.probs
+      ? {
+          choi_rong: Number(params.scan.probs.choi_rong ?? 0),
+          healthy: Number(params.scan.probs.healthy ?? 0),
+          khong_phai_la_nhan: Number(
+            params.scan.probs.khong_phai_la_nhan ?? 0
+          ),
+        }
+      : undefined;
+    try {
+      const { saveChatScanToTrainingDb } = await import(
+        "@/src/lib/trainingDb"
+      );
+      const savedRes = await saveChatScanToTrainingDb({
+        imageDataUrl,
+        fileName: `chat-${params.messageId}.jpg`,
+        label: params.label,
+        confidence: params.scan.confidence,
+        probs: safeProbs,
+      });
+      setTrainingImageCount(savedRes.totalCount);
+      return { ok: true, ...savedRes };
+    } catch {
+      return { ok: false, saved: false, totalCount: trainingImageCount };
+    }
+  };
+
   const handleAskAboutCultivar = (cultivar: LonganCultivarProfile) => {
     setActiveNotebookTab("chat");
     setHasUnreadChatOrScan(false);
@@ -2417,6 +2575,11 @@ export default function App() {
         <input
           ref={fileInputRef}
           type="file"
+          aria-label={
+            language === "en"
+              ? "Upload photo or document file"
+              : "Chọn tệp ảnh hoặc tài liệu"
+          }
           accept="image/jpeg,image/png,image/webp,image/*,.txt,.csv,.tsv,.docx,.xlsx,.xls"
           onChange={handleInputChange}
           className="sr-only"
@@ -2426,6 +2589,11 @@ export default function App() {
         <input
           ref={nativeCamInputRef}
           type="file"
+          aria-label={
+            language === "en"
+              ? "Capture leaf photo with camera"
+              : "Chụp ảnh lá nhãn bằng camera"
+          }
           accept="image/*"
           capture="environment"
           onChange={handleInputChange}
@@ -2446,6 +2614,8 @@ export default function App() {
           onOpenGuide={handleOpenGuide}
           onOpenAbout={handleOpenAbout}
           onOpenReport={() => setReportModalOpen(true)}
+          onOpenTrainingCenter={() => handleOpenTrainingCenter("selfplay")}
+          pendingReviewCount={pendingReviewCount}
           onOpenChatSidebar={() => setSidebarMobileOpen(true)}
           onQuickCamera={handleRequestCameraOpen}
           activeSourceCount={activeThreadContext.selectedDocIds.length}
@@ -2604,6 +2774,10 @@ export default function App() {
                 onActionAgentTask={handleActionAgentTask}
                 onCompleteAgentTask={handleCompleteAgentTask}
                 onDismissAgentTask={handleDismissAgentTask}
+                pendingReviewCount={pendingReviewCount}
+                onOpenTrainingCenter={handleOpenTrainingCenter}
+                onTeachMessage={handleTeachMessage}
+                onSaveScanForTraining={handleSaveScanForTraining}
               />
             </main>
           ) : null}
@@ -2661,6 +2835,39 @@ export default function App() {
           </Suspense>
         ) : null}
 
+        {trainingCenterOpen ? (
+          <Suspense fallback={<LazyModalFallback language={language} />}>
+            <BasicTrainingCenterModal
+              open={trainingCenterOpen}
+              initialTab={trainingCenterTab}
+              language={language}
+              devModeActive={Boolean(devToken)}
+              devToken={devToken}
+              threshold={threshold}
+              bridgeState={bridgeState}
+              autoBridgeEnabled={autoBridgeEnabled}
+              networkState={networkState}
+              backgroundTraining={backgroundTraining}
+              lastBackgroundNotice={lastBackgroundNotice}
+              onClose={() => setTrainingCenterOpen(false)}
+              onToggleAutoBridge={handleToggleAutoBridge}
+              onKnowledgeChanged={() => {
+                void hydrateLocalAiFromLearnedStore();
+                void refreshPendingReviewCount();
+              }}
+              onTrainedModelActivated={(name) => setLocalModelName(name)}
+              onOpenDevSelfPlayStudio={() => {
+                setTrainingCenterOpen(false);
+                setTrainingStudioOpen(true);
+              }}
+              onOpenDevTrainingHub={() => {
+                setTrainingCenterOpen(false);
+                setTrainingHubOpen(true);
+              }}
+            />
+          </Suspense>
+        ) : null}
+
         {devToken && trainingStudioOpen ? (
           <Suspense fallback={<LazyModalFallback language={language} />}>
             <TrainingStudioModal
@@ -2675,6 +2882,7 @@ export default function App() {
               onToggleAutoBridge={handleToggleAutoBridge}
               onKnowledgeChanged={() => {
                 void hydrateLocalAiFromLearnedStore();
+                void refreshPendingReviewCount();
               }}
             />
           </Suspense>

@@ -10,6 +10,7 @@ import {
 import {
   AlertTriangle,
   BookOpen,
+  BookmarkPlus,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -19,6 +20,7 @@ import {
   CloudSun,
   Flag,
   Globe,
+  GraduationCap,
   HelpCircle,
   ImagePlus,
   Leaf,
@@ -28,6 +30,7 @@ import {
   Mic,
   MicOff,
   PanelLeftOpen,
+  PencilLine,
   Plus,
   SendHorizontal,
   ShieldCheck,
@@ -46,6 +49,8 @@ import type { AppLanguage, PermissionKind } from "@/src/lib/storage";
 import {
   FOLLOWUP_QUESTIONS,
   formatPercent,
+  isActiveClassKey,
+  type ActiveClassKey,
   type ChatMessage,
   type FollowUpAnswer,
   type FollowUpAnswers,
@@ -144,6 +149,21 @@ interface ChatViewProps {
   onCompleteAgentTask?: (taskId: string) => void;
   onDismissAgentTask?: (taskId: string) => void;
   embeddedInJournal?: boolean;
+  pendingReviewCount?: number;
+  onOpenTrainingCenter?: (tab?: "selfplay" | "teach" | "vision") => void;
+  onTeachMessage?: (params: {
+    messageId: string;
+    questionText: string;
+    answerVi: string;
+    answerEn?: string;
+    synonyms: string[];
+    approveNow: boolean;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onSaveScanForTraining?: (params: {
+    messageId: string;
+    scan: ScanResult;
+    label: ActiveClassKey;
+  }) => Promise<{ ok: boolean; saved: boolean; totalCount: number }>;
 }
 
 const RELEASE_BANNER_STORAGE_KEY = "nhan_xanh_release_banner_v041";
@@ -286,6 +306,10 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
       onCompleteAgentTask,
       onDismissAgentTask,
       embeddedInJournal = false,
+      pendingReviewCount = 0,
+      onOpenTrainingCenter,
+      onTeachMessage,
+      onSaveScanForTraining,
     },
     ref
   ) {
@@ -297,6 +321,167 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
       Record<string, boolean>
     >({});
     const [pacingSecondsLeft, setPacingSecondsLeft] = useState<number>(0);
+    const [teachingMsgId, setTeachingMsgId] = useState<string | null>(null);
+    const teachEditorRef = useRef<HTMLDivElement | null>(null);
+    useEffect(() => {
+      if (!teachingMsgId) return;
+      const timer = window.setTimeout(() => {
+        teachEditorRef.current?.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth",
+        });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }, [teachingMsgId]);
+    const [teachQuestionDraft, setTeachQuestionDraft] = useState("");
+    const [teachAnswerVi, setTeachAnswerVi] = useState("");
+    const [teachAnswerEn, setTeachAnswerEn] = useState("");
+    const [teachSynonyms, setTeachSynonyms] = useState("");
+    const [teachBusy, setTeachBusy] = useState(false);
+    const [teachFeedback, setTeachFeedback] = useState<
+      Record<string, { ok: boolean; text: string }>
+    >({});
+    const [relabelOpenMsgId, setRelabelOpenMsgId] = useState<string | null>(null);
+    const [relabelChoice, setRelabelChoice] = useState<
+      Record<string, ActiveClassKey>
+    >({});
+    const [relabelBusyMsgId, setRelabelBusyMsgId] = useState<string | null>(null);
+    const [relabelFeedback, setRelabelFeedback] = useState<
+      Record<string, { ok: boolean; text: string }>
+    >({});
+
+    const findPrecedingUserQuestion = (msgIdx: number): string => {
+      for (let i = msgIdx - 1; i >= 0; i -= 1) {
+        const candidate = messages[i];
+        if (candidate && candidate.role === "user" && candidate.text?.trim()) {
+          return candidate.text.trim();
+        }
+      }
+      return "";
+    };
+
+    const handleOpenTeachEditor = (msgId: string, msgIdx: number, existingText: string) => {
+      if (teachingMsgId === msgId) {
+        setTeachingMsgId(null);
+        return;
+      }
+      const prevQ = findPrecedingUserQuestion(msgIdx);
+      setTeachQuestionDraft(prevQ);
+      setTeachAnswerVi(isEn ? "" : existingText);
+      setTeachAnswerEn(isEn ? existingText : "");
+      setTeachSynonyms("");
+      setTeachingMsgId(msgId);
+    };
+
+    const handleSubmitTeachEditor = async (msgId: string, approveNow: boolean) => {
+      if (!onTeachMessage || teachBusy) return;
+      const q = teachQuestionDraft.trim();
+      const ansVi = teachAnswerVi.trim() || teachAnswerEn.trim();
+      const ansEn = teachAnswerEn.trim();
+      if (q.length < 4 || ansVi.length < 12) {
+        setTeachFeedback((prev) => ({
+          ...prev,
+          [msgId]: {
+            ok: false,
+            text: isEn
+              ? "Please enter a question (4+ chars) and an answer (12+ chars)."
+              : "Vui lòng nhập câu hỏi (≥ 4 ký tự) và câu trả lời (≥ 12 ký tự).",
+          },
+        }));
+        return;
+      }
+      setTeachBusy(true);
+      try {
+        const synonyms = teachSynonyms
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 8);
+        const res = await onTeachMessage({
+          messageId: msgId,
+          questionText: q,
+          answerVi: ansVi,
+          ...(ansEn ? { answerEn: ansEn } : {}),
+          synonyms,
+          approveNow,
+        });
+        if (res.ok) {
+          setTeachingMsgId(null);
+          setTeachFeedback((prev) => ({
+            ...prev,
+            [msgId]: {
+              ok: true,
+              text: approveNow
+                ? isEn
+                  ? "Saved & taught local AI on this device."
+                  : "Đã lưu và dạy ngay cho AI cục bộ trên máy này."
+                : isEn
+                  ? "Saved to the Quick Approval Queue for review."
+                  : "Đã lưu vào Hàng chờ duyệt nhanh để bạn kiểm tra.",
+            },
+          }));
+        } else {
+          setTeachFeedback((prev) => ({
+            ...prev,
+            [msgId]: {
+              ok: false,
+              text:
+                res.error ||
+                (isEn
+                  ? "Blocked by safety screening. Please avoid dosage instructions."
+                  : "Bị chặn bởi bộ lọc an toàn. Tránh kê liều thuốc hóa học."),
+            },
+          }));
+        }
+      } finally {
+        setTeachBusy(false);
+      }
+    };
+
+    const handleConfirmSaveScan = async (msgId: string, scan: ScanResult) => {
+      if (!onSaveScanForTraining || relabelBusyMsgId) return;
+      const fallbackLabel: ActiveClassKey = isActiveClassKey(scan.label)
+        ? scan.label
+        : "choi_rong";
+      const chosenLabel: ActiveClassKey =
+        relabelChoice[msgId] ?? fallbackLabel;
+      setRelabelBusyMsgId(msgId);
+      try {
+        const res = await onSaveScanForTraining({
+          messageId: msgId,
+          scan,
+          label: chosenLabel,
+        });
+        if (res.ok) {
+          setRelabelOpenMsgId(null);
+          setRelabelFeedback((prev) => ({
+            ...prev,
+            [msgId]: {
+              ok: true,
+              text: res.saved
+                ? isEn
+                  ? `Saved to browser image trainer (${res.totalCount} photos total).`
+                  : `Đã lưu vào kho ảnh huấn luyện trên máy (${res.totalCount} ảnh).`
+                : isEn
+                  ? "This photo is already in your local training set."
+                  : "Ảnh này đã có trong kho ảnh huấn luyện trên máy.",
+            },
+          }));
+        } else {
+          setRelabelFeedback((prev) => ({
+            ...prev,
+            [msgId]: {
+              ok: false,
+              text: isEn
+                ? "Could not save photo for training."
+                : "Chưa thể lưu ảnh này để huấn luyện.",
+            },
+          }));
+        }
+      } finally {
+        setRelabelBusyMsgId(null);
+      }
+    };
 
     useEffect(() => {
       if (!isStreaming) {
@@ -818,7 +1003,7 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                 </div>
               </div>
             ) : (
-              messages.map((msg) => {
+              messages.map((msg, msgIdx) => {
                 const isUser = msg.role === "user";
                 const msgTime = formatMessageTime(msg.createdAt, isEn);
 
@@ -1248,6 +1433,138 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                           </div>
                         ) : null}
 
+                        {onSaveScanForTraining ? (
+                          <div className="space-y-1.5 border-t border-[#EFF2EE] pt-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const fallbackLabel: ActiveClassKey =
+                                    isActiveClassKey(scan.label)
+                                      ? scan.label
+                                      : "choi_rong";
+                                  setRelabelChoice((prev) => ({
+                                    ...prev,
+                                    [msg.id]: prev[msg.id] ?? fallbackLabel,
+                                  }));
+                                  setRelabelOpenMsgId((prev) =>
+                                    prev === msg.id ? null : msg.id
+                                  );
+                                }}
+                                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#DDD5C5] bg-[#FBF8F1] px-2.5 text-[11px] font-semibold text-[#1B4B2C] transition-colors hover:border-[#24613A] hover:bg-[#E7F1EA]"
+                              >
+                                <BookmarkPlus className="h-3.5 w-3.5 shrink-0 text-[#24613A]" />
+                                <span>
+                                  {isEn
+                                    ? "Save to image trainer"
+                                    : "Lưu luyện ảnh"}
+                                </span>
+                              </button>
+                              {onOpenTrainingCenter ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenTrainingCenter("vision")}
+                                  className="text-[11px] font-medium text-[#525B50] underline decoration-[#B7C3B7] underline-offset-2 hover:text-[#1B4B2C]"
+                                >
+                                  {isEn ? "Open trainer" : "Mở phòng luyện"}
+                                </button>
+                              ) : null}
+                            </div>
+
+                            {relabelOpenMsgId === msg.id ? (
+                              <div className="space-y-2 rounded-lg border border-[#DDD5C5] bg-[#FBF8F1] p-2.5 text-xs">
+                                <p className="font-medium text-[#1F241E]">
+                                  {isEn
+                                    ? "Choose the correct label (saved locally in this browser):"
+                                    : "Chọn đúng nhãn ảnh (chỉ lưu trên trình duyệt này):"}
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(
+                                    [
+                                      {
+                                        key: "choi_rong" as ActiveClassKey,
+                                        labelVi: "Chổi rồng",
+                                        labelEn: "Witches' broom",
+                                      },
+                                      {
+                                        key: "healthy" as ActiveClassKey,
+                                        labelVi: "Khỏe mạnh",
+                                        labelEn: "Healthy",
+                                      },
+                                      {
+                                        key: "khong_phai_la_nhan" as ActiveClassKey,
+                                        labelVi: "Không phải lá nhãn",
+                                        labelEn: "Not longan leaf",
+                                      },
+                                    ]
+                                  ).map((opt) => {
+                                    const active =
+                                      (relabelChoice[msg.id] ?? scan.label) ===
+                                      opt.key;
+                                    return (
+                                      <button
+                                        key={opt.key}
+                                        type="button"
+                                        onClick={() =>
+                                          setRelabelChoice((prev) => ({
+                                            ...prev,
+                                            [msg.id]: opt.key,
+                                          }))
+                                        }
+                                        className={`min-h-[34px] rounded-md border px-2.5 text-[11px] font-semibold transition-colors ${
+                                          active
+                                            ? "border-[#24613A] bg-[#24613A] text-white"
+                                            : "border-[#DDD5C5] bg-white text-[#1F241E] hover:bg-[#E7F1EA]"
+                                        }`}
+                                      >
+                                        {isEn ? opt.labelEn : opt.labelVi}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <div className="flex items-center gap-2 pt-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={relabelBusyMsgId === msg.id}
+                                    onClick={() =>
+                                      void handleConfirmSaveScan(msg.id, scan)
+                                    }
+                                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#24613A] px-3 text-[11px] font-semibold text-white hover:bg-[#1B4B2C] disabled:opacity-60"
+                                  >
+                                    {relabelBusyMsgId === msg.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>
+                                      {isEn ? "Save photo" : "Lưu ảnh này"}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setRelabelOpenMsgId(null)}
+                                    className="min-h-[34px] rounded-md border border-[#DDD5C5] bg-white px-2.5 text-[11px] font-medium text-[#525B50] hover:bg-[#F3EDE0]"
+                                  >
+                                    {isEn ? "Cancel" : "Hủy"}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {relabelFeedback[msg.id] ? (
+                              <p
+                                className={`text-[11px] font-medium ${
+                                  relabelFeedback[msg.id]?.ok
+                                    ? "text-[#1B4B2C]"
+                                    : "text-[#9A3412]"
+                                }`}
+                              >
+                                {relabelFeedback[msg.id]?.text}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+
                         <p className="text-[11px] leading-relaxed text-[#6B756A]">
                           {s.disclaimer}
                         </p>
@@ -1359,7 +1676,173 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                               ))}
                             </div>
                           ) : null}
-                          {msgTime ? (
+                          {!isUser && onTeachMessage ? (
+                            <div className="mt-2 border-t border-[#EFF2EE] pt-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  data-testid={`teach-msg-btn-${msg.id}`}
+                                  onClick={() =>
+                                    handleOpenTeachEditor(
+                                      msg.id,
+                                      msgIdx,
+                                      msg.text || ""
+                                    )
+                                  }
+                                  className="inline-flex min-h-[28px] items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-[#525B50] transition-colors hover:bg-[#E7F1EA] hover:text-[#1B4B2C]"
+                                >
+                                  <PencilLine className="h-3 w-3 shrink-0" />
+                                  <span>
+                                    {isEn ? "Fix / Teach AI" : "Sửa / Dạy lại"}
+                                  </span>
+                                </button>
+                                {msgTime ? (
+                                  <span className="text-[10px] leading-none text-[#6B756A] tabular-nums">
+                                    {msgTime}
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              {teachingMsgId === msg.id ? (
+                                <div
+                                  ref={teachEditorRef}
+                                  className="mt-2 space-y-2 rounded-lg border border-[#DDD5C5] bg-[#FBF8F1] p-2.5 text-xs"
+                                >
+                                  <label className="block space-y-1">
+                                    <span className="font-semibold text-[#1F241E]">
+                                      {isEn
+                                        ? "Question prompt"
+                                        : "Câu hỏi mẫu"}
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={teachQuestionDraft}
+                                      onChange={(e) =>
+                                        setTeachQuestionDraft(e.target.value)
+                                      }
+                                      placeholder={
+                                        isEn
+                                          ? "Example: What are early broom signs?"
+                                          : "Ví dụ: Dấu hiệu sớm của chổi rồng?"
+                                      }
+                                      className="min-h-[34px] w-full rounded-md border border-[#DDD5C5] bg-white px-2.5 text-xs text-[#1F241E] focus:border-[#24613A] focus:outline-none"
+                                    />
+                                  </label>
+                                  <label className="block space-y-1">
+                                    <span className="font-semibold text-[#1F241E]">
+                                      {isEn
+                                        ? "Improved Vietnamese answer"
+                                        : "Câu trả lời đã sửa (Tiếng Việt)"}
+                                    </span>
+                                    <textarea
+                                      rows={3}
+                                      value={teachAnswerVi}
+                                      onChange={(e) =>
+                                        setTeachAnswerVi(e.target.value)
+                                      }
+                                      placeholder={
+                                        isEn
+                                          ? "Concise screening guidance, no pesticide dosages…"
+                                          : "Viết ngắn gọn, an toàn, không kê liều thuốc hóa học…"
+                                      }
+                                      className="w-full rounded-md border border-[#DDD5C5] bg-white p-2 text-xs text-[#1F241E] focus:border-[#24613A] focus:outline-none"
+                                    />
+                                  </label>
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <label className="block space-y-1">
+                                      <span className="text-[11px] font-medium text-[#525B50]">
+                                        {isEn
+                                          ? "English answer (optional)"
+                                          : "Bản tiếng Anh (tùy chọn)"}
+                                      </span>
+                                      <input
+                                        type="text"
+                                        value={teachAnswerEn}
+                                        onChange={(e) =>
+                                          setTeachAnswerEn(e.target.value)
+                                        }
+                                        className="min-h-[34px] w-full rounded-md border border-[#DDD5C5] bg-white px-2.5 text-xs text-[#1F241E] focus:border-[#24613A] focus:outline-none"
+                                      />
+                                    </label>
+                                    <label className="block space-y-1">
+                                      <span className="text-[11px] font-medium text-[#525B50]">
+                                        {isEn
+                                          ? "Keywords (comma separated)"
+                                          : "Từ khóa (cách bằng dấu phẩy)"}
+                                      </span>
+                                      <input
+                                        type="text"
+                                        value={teachSynonyms}
+                                        onChange={(e) =>
+                                          setTeachSynonyms(e.target.value)
+                                        }
+                                        placeholder={
+                                          isEn
+                                            ? "witches broom, shoot cluster"
+                                            : "choi rong, don non xoan"
+                                        }
+                                        className="min-h-[34px] w-full rounded-md border border-[#DDD5C5] bg-white px-2.5 text-xs text-[#1F241E] focus:border-[#24613A] focus:outline-none"
+                                      />
+                                    </label>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                    <button
+                                      type="button"
+                                      disabled={teachBusy}
+                                      onClick={() =>
+                                        void handleSubmitTeachEditor(
+                                          msg.id,
+                                          false
+                                        )
+                                      }
+                                      className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#24613A] bg-white px-2.5 text-[11px] font-semibold text-[#1B4B2C] hover:bg-[#E7F1EA] disabled:opacity-60"
+                                    >
+                                      {isEn
+                                        ? "Save for review"
+                                        : "Lưu chờ duyệt"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={teachBusy}
+                                      onClick={() =>
+                                        void handleSubmitTeachEditor(
+                                          msg.id,
+                                          true
+                                        )
+                                      }
+                                      className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-[#24613A] px-2.5 text-[11px] font-semibold text-white hover:bg-[#1B4B2C] disabled:opacity-60"
+                                    >
+                                      {teachBusy ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : null}
+                                      {isEn
+                                        ? "Approve & teach now"
+                                        : "Duyệt & dạy ngay"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setTeachingMsgId(null)}
+                                      className="min-h-[34px] rounded-md border border-[#DDD5C5] bg-white px-2.5 text-[11px] font-medium text-[#525B50] hover:bg-[#F3EDE0]"
+                                    >
+                                      {isEn ? "Close" : "Đóng"}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : null}
+
+                              {teachFeedback[msg.id] ? (
+                                <p
+                                  className={`mt-1 text-[11px] font-medium ${
+                                    teachFeedback[msg.id]?.ok
+                                      ? "text-[#1B4B2C]"
+                                      : "text-[#9A3412]"
+                                  }`}
+                                >
+                                  {teachFeedback[msg.id]?.text}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : msgTime ? (
                             <div
                               className={`mt-1 text-right text-[10px] leading-none tabular-nums ${
                                 isUser ? "text-[#355440]" : "text-[#6B756A]"
@@ -1637,6 +2120,35 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                         : ""}
                     </span>
                   </button>
+
+                  {onOpenTrainingCenter ? (
+                    <button
+                      type="button"
+                      data-testid="open-training-center-btn"
+                      onClick={() => onOpenTrainingCenter("selfplay")}
+                      title={
+                        isEn
+                          ? "Open AI Training Center (Self-Play, Teach & Leaf TF.js)"
+                          : "Mở Trung tâm luyện AI (Tự luyện, Dạy lại & Ảnh lá TF.js)"
+                      }
+                      aria-label={
+                        isEn
+                          ? "Open AI Training Center"
+                          : "Mở Trung tâm luyện AI"
+                      }
+                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-transparent px-2 text-xs font-medium text-[#1F241E] transition-colors hover:border-[#DDD5C5] hover:bg-white hover:text-[#24613A] sm:gap-1.5 sm:px-3"
+                    >
+                      <GraduationCap className="h-[15px] w-[15px] shrink-0 text-[#24613A] sm:h-[16px] sm:w-[16px]" />
+                      <span className="whitespace-nowrap">
+                        {isEn ? "Train AI" : "Luyện AI"}
+                        {pendingReviewCount > 0 ? (
+                          <span className="ml-1 font-semibold text-[#9A3412] tabular-nums">
+                            · {pendingReviewCount}
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"

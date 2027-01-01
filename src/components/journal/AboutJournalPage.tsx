@@ -178,16 +178,16 @@ export function AboutJournalPage({
   const [copiedZipLink, setCopiedZipLink] = useState(false);
   const [copiedMainLink, setCopiedMainLink] = useState(false);
   const [copyFallbackSelected, setCopyFallbackSelected] = useState(false);
-  const [availableSamples, setAvailableSamples] = useState<Set<string>>(
-    () => new Set()
+  const [availableSamples, setAvailableSamples] = useState<Set<string> | null>(
+    null
   );
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/samples/manifest", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : { files: [] }))
-      .then((data: { files?: string[] }) => {
-        if (!cancelled && Array.isArray(data?.files)) {
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { files?: string[] } | null) => {
+        if (!cancelled && data && Array.isArray(data.files)) {
           setAvailableSamples(new Set(data.files));
         }
       })
@@ -537,7 +537,7 @@ export function AboutJournalPage({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <SampleThumb
               src="/samples/ref/he_01.jpg"
-              available={availableSamples.has("/samples/ref/he_01.jpg")}
+              available={availableSamples ? availableSamples.has("/samples/ref/he_01.jpg") : true}
               isEn={isEn}
               alt={isEn ? "Healthy longan leaf" : "Lá nhãn khỏe mạnh"}
               caption={
@@ -548,7 +548,7 @@ export function AboutJournalPage({
             />
             <SampleThumb
               src="/samples/ref/nl_01.jpg"
-              available={availableSamples.has("/samples/ref/nl_01.jpg")}
+              available={availableSamples ? availableSamples.has("/samples/ref/nl_01.jpg") : true}
               isEn={isEn}
               alt={isEn ? "Longan fruit cluster" : "Chùm quả nhãn"}
               caption={
@@ -559,7 +559,7 @@ export function AboutJournalPage({
             />
             <SampleThumb
               src="/samples/ref/cr_01.jpg"
-              available={availableSamples.has("/samples/ref/cr_01.jpg")}
+              available={availableSamples ? availableSamples.has("/samples/ref/cr_01.jpg") : true}
               isEn={isEn}
               alt={
                 isEn

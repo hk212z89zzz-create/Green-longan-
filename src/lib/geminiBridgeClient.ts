@@ -14,6 +14,7 @@ import {
 import type { ScanResult } from "../shared/longan";
 import {
   buildTrainingSeeds,
+  resolveTrainBatchTierLimit,
   scoreTrainingCandidate,
   type TrainingQuestionStyle,
   type TrainingRunSummary,
@@ -42,6 +43,7 @@ export interface BridgeConnectionState {
   capabilities: BridgeCapabilities;
   lastCheckedAt: string | null;
   message: string;
+  errorCode?: string;
 }
 
 export const INITIAL_BRIDGE_STATE: BridgeConnectionState = {
@@ -155,6 +157,7 @@ export async function connectGoogleBridge(
       checkedAt?: string;
       capabilities?: Partial<BridgeCapabilities>;
       message?: string;
+      errorCode?: string;
     } | null;
 
     if (!res.ok || !data?.ok || data.status !== "active") {
@@ -163,6 +166,9 @@ export async function connectGoogleBridge(
         capabilities: { gemini: false, googleSearch: false, urlContext: false },
         lastCheckedAt:
           typeof data?.checkedAt === "string" ? data.checkedAt : checkedAt,
+        ...(typeof data?.errorCode === "string" && data.errorCode.trim()
+          ? { errorCode: data.errorCode.trim() }
+          : {}),
         message:
           typeof data?.message === "string" && data.message.trim()
             ? data.message.trim()
@@ -465,26 +471,15 @@ export interface SelfPlayBatchResult {
 export async function runSelfPlayTrainingBatch(options: {
   language: "vi" | "en";
   count: number;
-  devToken: string;
+  devToken?: string;
   topicFilter?: KnowledgeCategory | "all";
   trigger: "auto_wifi" | "manual";
   onStage?: (stage: TrainingStage) => void;
 }): Promise<SelfPlayBatchResult> {
   const { language, count, devToken, trigger, onStage } = options;
   const topicFilter = options.topicFilter ?? "all";
-
-  if (!devToken) {
-    onStage?.("error");
-    return {
-      ok: false,
-      acceptedRecords: [],
-      errorCode: "unauthorized",
-      error:
-        language === "en"
-          ? "Dev Mode session required to run training batches."
-          : "Cần mở phiên Dev Mode hợp lệ để chạy lô luyện tập.",
-    };
-  }
+  const hasDevToken = Boolean(devToken && devToken.trim().length > 0);
+  const { effectiveCount } = resolveTrainBatchTierLimit(hasDevToken, count);
 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     onStage?.("error");
@@ -505,7 +500,7 @@ export async function runSelfPlayTrainingBatch(options: {
     listLearnedEntries(),
   ]);
   const seeds = buildTrainingSeeds({
-    count,
+    count: effectiveCount,
     topicFilter,
     gapQuestions: gaps,
     existingEntries,
@@ -518,14 +513,17 @@ export async function runSelfPlayTrainingBatch(options: {
   const timer = setTimeout(() => controller.abort(), 30000);
 
   try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    if (hasDevToken && devToken) {
+      headers.Authorization = `Bearer ${devToken}`;
+    }
     const res = await fetch("/api/bridge/train-batch", {
       method: "POST",
       signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${devToken}`,
-      },
+      headers,
       body: JSON.stringify({
         language,
         seeds,

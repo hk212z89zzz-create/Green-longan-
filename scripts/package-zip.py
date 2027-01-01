@@ -24,6 +24,8 @@ def package_project():
                     continue
                 full_path = os.path.join(root, f)
                 arcname = os.path.relpath(full_path, root_dir)
+                if arcname.replace(os.sep, '/').startswith('public/assets/aistudio/'):
+                    continue
                 zipf.write(full_path, arcname)
 
     size_mb = os.path.getsize(output_zip) / (1024 * 1024)
