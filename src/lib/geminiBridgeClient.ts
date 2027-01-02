@@ -1,5 +1,5 @@
 /**
- * Client-side helper for Nhãn Xanh v0.4.1 manual Google AI connection bridge
+ * Client-side helper for Nhãn Xanh v0.4.2 manual Google AI connection bridge
  * (Google Search + URL Context) and privacy-safe regional weather detection.
  *
  * Security: Never handles or stores API keys on the client. All Google AI calls
@@ -8,8 +8,10 @@
 
 import {
   sanitizeCitations,
+  sanitizeWebResults,
   type RegionWeatherSnapshot,
   type SourceCitation,
+  type WebSearchResultItem,
 } from "../shared/references";
 import type { ScanResult } from "../shared/longan";
 import {
@@ -71,6 +73,7 @@ export type GeminiConsultResult =
       ok: true;
       answer: string;
       citations: SourceCitation[];
+      webResults?: WebSearchResultItem[];
       blockedBySafety: boolean;
       usedGoogleSearch: boolean;
       usedUrlContext: boolean;
@@ -93,8 +96,9 @@ export type ExternalPlantReferenceResult =
       ok: true;
       answer: string;
       citations: SourceCitation[];
+      webResults: WebSearchResultItem[];
       blockedBySafety: boolean;
-      provider: "google_search" | "wikipedia" | "safety_guardrail";
+      provider: "google_search" | "wikipedia" | "web_search" | "safety_guardrail";
       plantLabel?: string;
     }
   | {
@@ -300,6 +304,7 @@ export async function consultGeminiBridge(
       ok?: boolean;
       answer?: unknown;
       citations?: unknown;
+      webResults?: unknown;
       blockedBySafety?: unknown;
       usedGoogleSearch?: unknown;
       usedUrlContext?: unknown;
@@ -325,10 +330,12 @@ export async function consultGeminiBridge(
       };
     }
 
+    const webResults = sanitizeWebResults(data.webResults);
     return {
       ok: true,
       answer: data.answer.trim(),
       citations: sanitizeCitations(data.citations),
+      ...(webResults.length > 0 ? { webResults } : {}),
       blockedBySafety: Boolean(data.blockedBySafety),
       usedGoogleSearch: Boolean(data.usedGoogleSearch),
       usedUrlContext: Boolean(data.usedUrlContext),
@@ -382,6 +389,8 @@ export async function consultExternalPlantReference(params: {
   query: string;
   language: "vi" | "en";
   chatHistory?: Array<{ role: "user" | "assistant"; text: string }>;
+  allowGeneralLongan?: boolean;
+  allowGeneralTopics?: boolean;
 }): Promise<ExternalPlantReferenceResult> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { ok: false, fallbackToLocal: true, errorCode: "offline" };
@@ -401,6 +410,8 @@ export async function consultExternalPlantReference(params: {
         query: params.query,
         language: params.language,
         chatHistory: (params.chatHistory ?? []).slice(-6),
+        ...(params.allowGeneralLongan ? { allowGeneralLongan: true } : {}),
+        ...(params.allowGeneralTopics ? { allowGeneralTopics: true } : {}),
       }),
     });
 
@@ -408,6 +419,7 @@ export async function consultExternalPlantReference(params: {
       ok?: boolean;
       answer?: unknown;
       citations?: unknown;
+      webResults?: unknown;
       blockedBySafety?: unknown;
       provider?: unknown;
       plantLabel?: unknown;
@@ -430,6 +442,7 @@ export async function consultExternalPlantReference(params: {
     const provider =
       data.provider === "google_search" ||
       data.provider === "wikipedia" ||
+      data.provider === "web_search" ||
       data.provider === "safety_guardrail"
         ? data.provider
         : "wikipedia";
@@ -438,6 +451,7 @@ export async function consultExternalPlantReference(params: {
       ok: true,
       answer: data.answer.trim(),
       citations: sanitizeCitations(data.citations),
+      webResults: sanitizeWebResults(data.webResults),
       blockedBySafety: Boolean(data.blockedBySafety),
       provider,
       ...(typeof data.plantLabel === "string" && data.plantLabel.trim()

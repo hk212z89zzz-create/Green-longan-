@@ -1,4 +1,4 @@
-# AGENTS.md — Quy tắc làm việc cho AI Agent (Nhãn Xanh `v0.4.1` · Thử nghiệm)
+# AGENTS.md — Quy tắc làm việc cho AI Agent (Nhãn Xanh `v0.4.2` · Thử nghiệm)
 
 Tệp này cung cấp ngữ cảnh và ràng buộc bắt buộc để AI coding agent (Google Antigravity hoặc công cụ tương thích trên VS Code) hiểu đúng dự án **Nhãn Xanh** ngay khi mở repository.
 
@@ -7,7 +7,7 @@ Tệp này cung cấp ngữ cảnh và ràng buộc bắt buộc để AI coding
 ---
 
 ## 1. Tổng quan dự án
-- **Sản phẩm:** **Nhãn Xanh (`v0.4.1` · Thử nghiệm)** — ứng dụng web PWA mã nguồn mở (**MIT**), song ngữ **Việt – Anh (`VI | EN`)**, không cần đăng nhập.
+- **Sản phẩm:** **Nhãn Xanh (`v0.4.2` · Thử nghiệm)** — ứng dụng web PWA mã nguồn mở (**MIT**), song ngữ **Việt – Anh (`VI | EN`)**, không cần đăng nhập.
 - **Mục tiêu dự án:** Hỗ trợ **xác định (sàng lọc sớm) một số bệnh trên cây nhãn** (*Dimocarpus longan* — giai đoạn thử nghiệm hiện ưu tiên **bệnh chổi rồng** để làm nền móng) và cung cấp **thông tin tham khảo** (qua ảnh lá/chồi, trò chuyện và **kho 1.000.000 tổ hợp offline** kèm **10.000 câu hỏi gốc**) cho bạn và các bên quan tâm ngoài dự án.
 - **Stack chính:** React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + `vite-plugin-pwa` (Workbox) ở frontend; lõi AI cục bộ chạy trên trình duyệt (`src/lib/localAiEngine.ts` + nhánh kỹ năng `src/shared/skillBranchEngine.ts`); Express (`server.ts`, cổng `3000`, chạy dev qua `tsx server.ts`) ở backend (hỗ trợ cầu nối thủ công **Gemini** `gemini-3.5-flash-lite` / `gemini-helium`, **OpenRouter `$0`**, **Open-Meteo** CC BY 4.0); Firebase Firestore (`screening_submissions`, chỉ-ghi); tùy chọn TensorFlow.js (`@tensorflow/tfjs`) nạp MobileNetV2 cục bộ.
 
@@ -58,7 +58,7 @@ npm install                        # Cài phụ thuộc
 npm run dev                        # Chạy dev full-stack (tsx server.ts) ở http://localhost:3000
 npm run verify                     # Kiểm định toàn diện: strict tsc + eslint firestore.rules + test + build
 npm run lint                       # Kiểm tra kiểu TypeScript nghiêm ngặt (tsc --noEmit)
-npm test                           # Kiểm thử đơn vị, hợp đồng requires/ensures, 2 AI & nguồn/thời tiết (55 bài)
+npm test                           # Kiểm thử đơn vị, hợp đồng requires/ensures, 2 AI & nguồn/thời tiết (75 bài)
 npm run build                      # Dựng client (dist/) và server (dist-server/server.js)
 python3 scripts/package-zip.py     # Đóng gói lại public/nhan-xanh-full-source.zip (loại trừ .env & node_modules)
 node scripts/generate-faq-10000.mjs # Chỉ chạy khi cập nhật 10.000 câu hỏi gốc song ngữ

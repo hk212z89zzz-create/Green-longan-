@@ -19,13 +19,21 @@ import { VarietiesPage } from "@/src/components/journal/VarietiesPage";
 import { CareCalendarPage } from "@/src/components/journal/CareCalendarPage";
 import { WitchesBroomGuidePage } from "@/src/components/journal/WitchesBroomGuidePage";
 import { OrchardLogbookPage } from "@/src/components/journal/OrchardLogbookPage";
-import { AwarenessTestPage } from "@/src/components/journal/AwarenessTestPage";
+import { NotesSheetsStudioPage } from "@/src/components/journal/NotesSheetsStudioPage";
 import { AboutJournalPage } from "@/src/components/journal/AboutJournalPage";
 import {
-  inspectLargeImageFile,
   isSupportedDocumentFile,
 } from "@/src/lib/documentReader";
-import { STANDARD_IMAGE_DECODE_LIMIT_BYTES } from "@/src/shared/awarenessEvaluator";
+import {
+  loadUiScalePreset,
+  loadWorkspaceDocuments,
+  saveUiScalePreset,
+} from "@/src/lib/workspaceStorage";
+import { runAgentDataAlgorithms } from "@/src/shared/agentDataEngine";
+import {
+  resolveEffectiveUiScale,
+  type UiScalePreset,
+} from "@/src/shared/workspaceDocs";
 import { autoLearnAndBranchQuery } from "@/src/lib/learnedKnowledgeDb";
 
 const AnonymousSharingInfoModal = lazy(() =>
@@ -259,6 +267,29 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     loadSidebarCollapsed()
   );
+  const [aiHelperOpen, setAiHelperOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const pathname = window.location.pathname.toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "broom") return false;
+    return (
+      params.get("guide") === "1" ||
+      params.get("tab") === "chat" ||
+      pathname === "/de-dung" ||
+      pathname.startsWith("/de-dung/")
+    );
+  });
+  const [aiHelperExpanded, setAiHelperExpanded] = useState(false);
+  const [uiScalePreset, setUiScalePreset] = useState<UiScalePreset>(() =>
+    loadUiScalePreset()
+  );
+  const [effectiveScalePct, setEffectiveScalePct] = useState<number>(() =>
+    resolveEffectiveUiScale(
+      loadUiScalePreset(),
+      typeof window !== "undefined" ? window.innerWidth : 1280,
+      typeof window !== "undefined" ? window.innerHeight : 800
+    )
+  );
   const [guideMode, setGuideMode] = useState<GuidedTourMode>(() => {
     if (typeof window === "undefined") return "closed";
     const pathname = window.location.pathname.toLowerCase();
@@ -277,14 +308,18 @@ export default function App() {
       if (
         params.get("guide") === "1" ||
         params.get("tab") === "chat" ||
+        params.get("tab") === "broom" ||
         pathname === "/de-dung" ||
         pathname.startsWith("/de-dung/")
       ) {
-        return "chat";
+        return "witches_broom";
       }
       if (params.get("tab") === "care") return "care";
-      if (params.get("tab") === "broom") return "witches_broom";
       if (params.get("tab") === "logbook") return "orchard_log";
+      if (params.get("tab") === "notes") return "notes_editor";
+      if (params.get("tab") === "sheets" || params.get("tab") === "workspace") {
+        return "spreadsheets";
+      }
       if (
         params.get("tab") === "about" ||
         pathname === "/gioi-thieu" ||
@@ -457,6 +492,28 @@ export default function App() {
   useEffect(() => {
     saveSidebarCollapsed(sidebarCollapsed);
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    const applyScale = () => {
+      const nextPct = resolveEffectiveUiScale(
+        uiScalePreset,
+        window.innerWidth,
+        window.innerHeight
+      );
+      setEffectiveScalePct(nextPct);
+      document.documentElement.style.fontSize = `${((16 * nextPct) / 100).toFixed(2)}px`;
+      document.documentElement.style.setProperty(
+        "--ui-scale",
+        String(nextPct / 100)
+      );
+    };
+    applyScale();
+    saveUiScalePreset(uiScalePreset);
+    window.addEventListener("resize", applyScale);
+    return () => {
+      window.removeEventListener("resize", applyScale);
+    };
+  }, [uiScalePreset]);
 
   useEffect(() => {
     if (!devToken) return;
@@ -816,7 +873,8 @@ export default function App() {
     setFaqModalOpen(false);
     setSharingInfoOpen(false);
     setCameraModalOpen(false);
-    setActiveNotebookTab("chat");
+    setActiveNotebookTab("witches_broom");
+    setAiHelperOpen(true);
     setHasUnreadChatOrScan(false);
     setGuideStepIndex(0);
     setGuideMode("welcome");
@@ -1273,7 +1331,8 @@ export default function App() {
     isSample: boolean,
     promptLabel?: string
   ) => {
-    setActiveNotebookTab("chat");
+    setActiveNotebookTab("witches_broom");
+    setAiHelperOpen(true);
     setHasUnreadChatOrScan(false);
     setChatError(null);
     const userMsgId = `uimg_${Date.now()}`;
@@ -1431,18 +1490,22 @@ export default function App() {
   const handleChatImageFile = async (file: File) => {
     setChatError(null);
     if (isSupportedDocumentFile(file)) {
-      setActiveNotebookTab("awareness");
+      const lowerName = file.name.toLowerCase();
+      const isSpreadsheetExt =
+        lowerName.endsWith(".xlsx") ||
+        lowerName.endsWith(".xls") ||
+        lowerName.endsWith(".csv") ||
+        lowerName.endsWith(".tsv");
+      setActiveNotebookTab(isSpreadsheetExt ? "spreadsheets" : "notes_editor");
       setChatError(
-        language === "en"
-          ? `Opened the True/False & File Reader tab for "${file.name}". Please drop or choose the file there to extract and verify claims.`
-          : `Đã chuyển sang mục Kiểm thử Đúng/Sai để đọc tệp "${file.name}". Bạn hãy chọn lại tệp tại đây để tách nhận định và tổng hợp kết quả.`
+        isSpreadsheetExt
+          ? language === "en"
+            ? `Opened Spreadsheets for "${file.name}". Click Upload file there to import it as a sheet.`
+            : `Đã chuyển sang mục Bảng tính cho tệp "${file.name}". Bạn hãy nhấn "Tải tệp" để mở và chỉnh sửa.`
+          : language === "en"
+            ? `Opened Notes Editor for "${file.name}". Click Upload file there to import it as a note.`
+            : `Đã chuyển sang mục Soạn thảo Ghi chú cho tệp "${file.name}". Bạn hãy nhấn "Tải tệp" để mở và chỉnh sửa.`
       );
-      return;
-    }
-    if (file.size > STANDARD_IMAGE_DECODE_LIMIT_BYTES) {
-      const report = await inspectLargeImageFile(file);
-      setActiveNotebookTab("awareness");
-      setChatError(language === "en" ? report.noteEn : report.noteVi);
       return;
     }
     try {
@@ -1922,15 +1985,20 @@ export default function App() {
       createdAt: now,
       fromOfflineFaq: true,
     };
-    setActiveNotebookTab("chat");
+    setActiveNotebookTab("witches_broom");
+    setAiHelperOpen(true);
     setHasUnreadChatOrScan(false);
     setChatError(null);
     setMessages((prev) => [...prev, userMsg, botMsg]);
   };
 
-  const sendChatMessage = async (text: string) => {
+  const sendChatMessage = async (
+    text: string,
+    options?: { forceWebSearch?: boolean }
+  ) => {
     const cleanText = text.trim();
     if (!cleanText || sendInFlightRef.current) return;
+    const forceWebSearch = Boolean(options?.forceWebSearch);
     sendInFlightRef.current = true;
     const requestStartedAt = Date.now();
     const waitForAiPacing = async () => {
@@ -2047,6 +2115,151 @@ export default function App() {
         return;
       }
 
+      // Local-first AI Agent data algorithms (spreadsheets, trends, clustering, disease ranking).
+      // Runs 100% on-device so private notes/sheets never leave the browser.
+      const canRunAgentAnalytics =
+        !safetyCheck.triggered &&
+        !intentCheck &&
+        (plannedCommands.length === 0 ||
+          Boolean(commandPlan && commandPlan.residualQuery.length >= 3));
+      if (canRunAgentAnalytics) {
+        const dataAlg = runAgentDataAlgorithms({
+          query: effectiveQuery,
+          workspaceDocs: loadWorkspaceDocuments(effectiveLang),
+          orchardLogs: orchardTreeLogs,
+          weather: resolvedWeatherForFallback,
+        });
+        if (dataAlg.triggered) {
+          const algSteps =
+            effectiveLang === "en" ? dataAlg.stepsEn : dataAlg.stepsVi;
+          const algTrace = {
+            ...agentTraceForMsg,
+            stepsSummary: [...agentTraceForMsg.stepsSummary, ...algSteps],
+          };
+          const algBody =
+            effectiveLang === "en" ? dataAlg.responseEn : dataAlg.responseVi;
+          const finalAlgText = commandNotice
+            ? `${commandNotice}\n\n${algBody}`
+            : algBody;
+          const algNoteBase =
+            effectiveLang === "en"
+              ? "AI Agent · Local data analytics"
+              : "AI Agent · Thuật toán dữ liệu cục bộ";
+          const algNote = commandContextSummary
+            ? `${commandContextSummary} · ${algNoteBase}`
+            : algNoteBase;
+
+          await waitForAiPacing();
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    text: finalAlgText,
+                    fromOfflineFaq: true,
+                    consultSource: "local_100m",
+                    contextBridgeNote: algNote,
+                    agentTrace: algTrace,
+                  }
+                : m
+            )
+          );
+          persistAgentSideEffects(
+            agentReasoning,
+            cleanText,
+            contextToUse,
+            resolvedWeatherForFallback
+          );
+          return;
+        }
+      }
+
+      // Google-like live web search when explicitly requested (while keeping longan/orchard priority & safety guardrails)
+      if (
+        forceWebSearch &&
+        !safetyCheck.triggered &&
+        !intentCheck &&
+        (typeof navigator === "undefined" || navigator.onLine !== false)
+      ) {
+        const localAlgPreview = canRunAgentAnalytics
+          ? runAgentDataAlgorithms({
+              query: effectiveQuery,
+              workspaceDocs: loadWorkspaceDocuments(effectiveLang),
+              orchardLogs: orchardTreeLogs,
+              weather: resolvedWeatherForFallback,
+            })
+          : null;
+        const searchRes = await consultExternalPlantReference({
+          query: effectiveQuery,
+          language: effectiveLang,
+          chatHistory: priorHistory,
+          allowGeneralLongan: true,
+          allowGeneralTopics: true,
+        });
+        if (searchRes.ok) {
+          const providerLabel =
+            searchRes.provider === "safety_guardrail"
+              ? effectiveLang === "en"
+                ? "Agricultural safety guardrail"
+                : "Quy tắc an toàn khuyến nông"
+              : searchRes.provider === "google_search"
+                ? "Google Search"
+                : searchRes.provider === "wikipedia"
+                  ? "Wikipedia"
+                  : effectiveLang === "en"
+                    ? "Web Search"
+                    : "Tìm kiếm web";
+          const localPrefix =
+            localAlgPreview && localAlgPreview.triggered
+              ? `${effectiveLang === "en" ? localAlgPreview.responseEn : localAlgPreview.responseVi}\n\n`
+              : "";
+          const finalWebText = `${commandNotice ? `${commandNotice}\n\n` : ""}${localPrefix}${searchRes.answer}`;
+          const webTrace = {
+            ...agentTraceForMsg,
+            stepsSummary: [
+              ...agentTraceForMsg.stepsSummary,
+              effectiveLang === "en"
+                ? `[Search] Queried ${providerLabel} for live web results`
+                : `[Tìm kiếm] Tra cứu trực tiếp qua ${providerLabel}`,
+            ],
+          };
+          await waitForAiPacing();
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    text: finalWebText,
+                    fromOfflineFaq: false,
+                    consultSource:
+                      searchRes.provider === "google_search"
+                        ? "gemini_search"
+                        : "google_bridge",
+                    contextBridgeNote:
+                      effectiveLang === "en"
+                        ? `Google-style search · ${providerLabel}`
+                        : `Tìm kiếm web · ${providerLabel}`,
+                    agentTrace: webTrace,
+                    ...(searchRes.citations.length > 0
+                      ? { citations: searchRes.citations }
+                      : {}),
+                    ...(searchRes.webResults.length > 0
+                      ? { webResults: searchRes.webResults }
+                      : {}),
+                  }
+                : m
+            )
+          );
+          persistAgentSideEffects(
+            agentReasoning,
+            cleanText,
+            contextToUse,
+            resolvedWeatherForFallback
+          );
+          return;
+        }
+      }
+
       // Manual bridge gating: use Google AI + Search + URL Context ONLY when the bridge is active
       // and the input isn't a safety refusal, local command-only input, or instant conversational intent.
       const shouldUseGoogleBridge =
@@ -2159,6 +2372,9 @@ export default function App() {
                     ...(bridgeRes.citations.length > 0
                       ? { citations: bridgeRes.citations }
                       : {}),
+                    ...(bridgeRes.webResults && bridgeRes.webResults.length > 0
+                      ? { webResults: bridgeRes.webResults }
+                      : {}),
                   }
                 : m
             )
@@ -2251,6 +2467,9 @@ export default function App() {
                     ...(extRes.citations.length > 0
                       ? { citations: extRes.citations }
                       : {}),
+                    ...(extRes.webResults.length > 0
+                      ? { webResults: extRes.webResults }
+                      : {}),
                   }
                 : m
             )
@@ -2306,6 +2525,89 @@ export default function App() {
           ? localRes.agentReasoning.summaryForUiEn
           : localRes.agentReasoning.summaryForUiVi
         : agentTraceForMsg;
+
+      // Auto external-source fallback when internal local data is insufficient while online
+      if (
+        !safetyCheck.triggered &&
+        !intentCheck &&
+        (plannedCommands.length === 0 ||
+          Boolean(commandPlan && commandPlan.residualQuery.length >= 3)) &&
+        localRes.isGapCandidate &&
+        plantTopic.kind !== "external_plant" &&
+        (typeof navigator === "undefined" || navigator.onLine !== false)
+      ) {
+        const extFallbackRes = await consultExternalPlantReference({
+          query: effectiveQuery,
+          language: effectiveLang,
+          chatHistory: priorHistory,
+          allowGeneralLongan: true,
+          allowGeneralTopics: true,
+        });
+        if (extFallbackRes.ok) {
+          const providerTag =
+            extFallbackRes.provider === "google_search"
+              ? "Google Search"
+              : extFallbackRes.provider === "wikipedia"
+                ? "Wikipedia"
+                : extFallbackRes.provider === "web_search"
+                  ? effectiveLang === "en"
+                    ? "Web Search"
+                    : "Tìm kiếm web"
+                  : effectiveLang === "en"
+                    ? "Safety guardrail"
+                    : "Quy tắc an toàn";
+          const extStep =
+            effectiveLang === "en"
+              ? `[External] Checked ${providerTag} automatically (limited local match)`
+              : `[Nguồn ngoài] Tự động tra ${providerTag} do dữ liệu nội bộ còn thiếu`;
+          const extTrace = {
+            ...localTraceForMsg,
+            stepsSummary: [...localTraceForMsg.stepsSummary, extStep],
+          };
+          const extNoteBase =
+            effectiveLang === "en"
+              ? `Auto external lookup · ${providerTag}`
+              : `Tự tra nguồn ngoài · ${providerTag}`;
+          const extNote = commandContextSummary
+            ? `${commandContextSummary} · ${extNoteBase}`
+            : extNoteBase;
+          const finalExtFallbackText = commandNotice
+            ? `${commandNotice}\n\n${extFallbackRes.answer}`
+            : extFallbackRes.answer;
+
+          await waitForAiPacing();
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    text: finalExtFallbackText,
+                    fromOfflineFaq: false,
+                    consultSource:
+                      extFallbackRes.provider === "google_search"
+                        ? "google_bridge"
+                        : "local_fallback",
+                    contextBridgeNote: extNote,
+                    agentTrace: extTrace,
+                    ...(extFallbackRes.citations.length > 0
+                      ? { citations: extFallbackRes.citations }
+                      : {}),
+                    ...(extFallbackRes.webResults.length > 0
+                      ? { webResults: extFallbackRes.webResults }
+                      : {}),
+                  }
+                : m
+            )
+          );
+          persistAgentSideEffects(
+            localRes.agentReasoning ?? agentReasoning,
+            cleanText,
+            contextToUse,
+            resolvedWeatherForFallback
+          );
+          return;
+        }
+      }
 
       await waitForAiPacing();
       setMessages((prev) =>
@@ -2421,7 +2723,7 @@ export default function App() {
 
   const handleSelectNotebookTab = (tab: NotebookTabId) => {
     setActiveNotebookTab(tab);
-    if (tab === "chat") {
+    if (tab === "witches_broom" && aiHelperOpen) {
       setHasUnreadChatOrScan(false);
     }
   };
@@ -2509,7 +2811,8 @@ export default function App() {
   };
 
   const handleAskAboutCultivar = (cultivar: LonganCultivarProfile) => {
-    setActiveNotebookTab("chat");
+    setActiveNotebookTab("witches_broom");
+    setAiHelperOpen(true);
     setHasUnreadChatOrScan(false);
     void sendChatMessage(
       language === "en" ? cultivar.quickQuestionEn : cultivar.quickQuestionVi
@@ -2524,7 +2827,8 @@ export default function App() {
   };
 
   const handleAskAboutCareStage = (stage: CareStageGuide) => {
-    setActiveNotebookTab("chat");
+    setActiveNotebookTab("witches_broom");
+    setAiHelperOpen(true);
     setHasUnreadChatOrScan(false);
     const prompt =
       language === "en"
@@ -2555,7 +2859,8 @@ export default function App() {
   };
 
   const handleAskAiAboutTree = (entry: OrchardTreeLogEntry) => {
-    setActiveNotebookTab("chat");
+    setActiveNotebookTab("witches_broom");
+    setAiHelperOpen(true);
     setHasUnreadChatOrScan(false);
     const prompt =
       language === "en"
@@ -2623,6 +2928,10 @@ export default function App() {
           weatherSummaryText={weatherMastheadSummary}
           orchardNoteCount={orchardTreeLogs.length}
           hasPendingScanOrUnread={hasUnreadChatOrScan}
+          isAiChatView={activeNotebookTab === "witches_broom" && aiHelperOpen}
+          uiScalePreset={uiScalePreset}
+          effectiveScalePct={effectiveScalePct}
+          onChangeUiScale={(next) => setUiScalePreset(next)}
         >
           {activeNotebookTab === "varieties" ? (
             <VarietiesPage
@@ -2643,12 +2952,165 @@ export default function App() {
           ) : null}
 
           {activeNotebookTab === "witches_broom" ? (
-            <WitchesBroomGuidePage
-              language={language}
-              onRequestCamera={handleRequestCameraOpen}
-              onRequestFile={handleRequestFileOpen}
-              onSelectSample={(sample) => void handleSelectSample(sample)}
-            />
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              {/* Primary Page: 03. Longan Diseases (hidden only on <lg when AI helper drawer is open) */}
+              <div
+                className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+                  aiHelperOpen ? "hidden lg:flex" : "flex"
+                }`}
+              >
+                <WitchesBroomGuidePage
+                  language={language}
+                  aiHelperOpen={aiHelperOpen}
+                  onToggleAiHelper={() => {
+                    setAiHelperOpen((prev) => {
+                      const next = !prev;
+                      if (next) setHasUnreadChatOrScan(false);
+                      return next;
+                    });
+                  }}
+                  onQuickSearchOrAsk={(query, forceWebSearch) => {
+                    setAiHelperOpen(true);
+                    setHasUnreadChatOrScan(false);
+                    void sendChatMessage(query, {
+                      forceWebSearch: Boolean(forceWebSearch),
+                    });
+                  }}
+                  onRequestCamera={handleRequestCameraOpen}
+                  onRequestFile={handleRequestFileOpen}
+                  onSelectSample={(sample) => void handleSelectSample(sample)}
+                  onAskAboutDisease={(question) => {
+                    setAiHelperOpen(true);
+                    setHasUnreadChatOrScan(false);
+                    void sendChatMessage(question);
+                  }}
+                />
+              </div>
+
+              {/* Embedded On-Demand AI Helper Component (docked right on desktop, full sheet inside Ch. 03 on mobile) */}
+              {aiHelperOpen ? (
+                <aside
+                  data-testid="ai-helper-panel"
+                  aria-label={
+                    language === "en"
+                      ? "Longan diseases AI helper"
+                      : "Trợ lý AI hỗ trợ bệnh cây nhãn"
+                  }
+                  className={`flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-[#E4DCCB] bg-[#FBF8F1] font-sans lg:border-l ${
+                    aiHelperExpanded
+                      ? "lg:w-[660px] xl:w-[740px]"
+                      : "lg:w-[450px] xl:w-[500px]"
+                  }`}
+                >
+                  <ChatSidebar
+                    drawerOnly={true}
+                    language={language}
+                    threads={threads}
+                    activeThreadId={activeThreadId}
+                    mobileOpen={sidebarMobileOpen}
+                    collapsed={sidebarCollapsed}
+                    onToggleCollapse={() =>
+                      setSidebarCollapsed((prev) => !prev)
+                    }
+                    consentEnabled={consentEnabled}
+                    devModeActive={Boolean(devToken)}
+                    localModelName={localModelName}
+                    testerImageCount={testerImageCount}
+                    trainingImageCount={trainingImageCount}
+                    onToggleConsent={handleToggleConsent}
+                    onOpenSharingInfo={() => setSharingInfoOpen(true)}
+                    onCloseMobile={() => setSidebarMobileOpen(false)}
+                    onSelectThread={handleSelectThread}
+                    onNewThread={handleNewChat}
+                    onDeleteThread={handleDeleteThread}
+                    onOpenFaq={() => setFaqModalOpen(true)}
+                    onOpenAbout={handleOpenAbout}
+                    onOpenGuide={handleOpenGuide}
+                    onChangeLanguage={handleChangeLanguage}
+                    onOpenReport={() => setReportModalOpen(true)}
+                    onOpenDevTools={() => setDevToolsOpen(true)}
+                  />
+                  <ChatView
+                    ref={chatViewRef}
+                    embeddedInJournal={true}
+                    onCloseHelper={() => {
+                      setAiHelperOpen(false);
+                      setSidebarMobileOpen(false);
+                    }}
+                    helperExpanded={aiHelperExpanded}
+                    onToggleHelperExpand={() =>
+                      setAiHelperExpanded((prev) => !prev)
+                    }
+                    onOpenThreadHistory={() => setSidebarMobileOpen(true)}
+                    language={language}
+                    activeThreadTitle={activeThreadTitle}
+                    messages={messages}
+                    isStreaming={isStreaming}
+                    chatError={chatError}
+                    contextResult={chatContextResult}
+                    devModeActive={Boolean(devToken)}
+                    threshold={threshold}
+                    bridgeState={bridgeState}
+                    autoBridgeEnabled={autoBridgeEnabled}
+                    networkLabel={
+                      language === "en"
+                        ? networkState.labelEn
+                        : networkState.labelVi
+                    }
+                    networkEligible={networkState.eligible}
+                    localModelName={localModelName}
+                    pendingClearChatConfirm={pendingClearChatConfirm}
+                    crossCheckingMsgId={crossCheckingMsgId}
+                    crossCheckErrors={crossCheckErrors}
+                    onChangeLanguage={handleChangeLanguage}
+                    onToggleBridge={() => void handleToggleBridge()}
+                    onConfirmClearChat={handleConfirmClearChat}
+                    onCancelClearChat={handleCancelClearChat}
+                    onClearContext={() => setChatContextResult(null)}
+                    onSendMessage={(text) => void sendChatMessage(text)}
+                    onSearchWeb={(text) =>
+                      void sendChatMessage(text, { forceWebSearch: true })
+                    }
+                    onSelectSample={(sample) => void handleSelectSample(sample)}
+                    onCrossCheckScan={(msgId, scan) =>
+                      void handleCrossCheckScan(msgId, scan)
+                    }
+                    onRequestCameraOpen={handleRequestCameraOpen}
+                    onRequestFileOpen={handleRequestFileOpen}
+                    onRequestMicPermission={handleRequestMicPermission}
+                    onShowPermissionStatus={(kind, mode) =>
+                      setPermissionDialog({ kind, mode })
+                    }
+                    onUpdateScanFollowUp={handleUpdateFollowUp}
+                    onRetryScanUpload={handleRetryChatUpload}
+                    onOpenSidebar={() => setSidebarMobileOpen(true)}
+                    sidebarCollapsed={sidebarCollapsed}
+                    onToggleSidebarCollapse={() =>
+                      setSidebarCollapsed((prev) => !prev)
+                    }
+                    onNewChat={handleNewChat}
+                    onOpenGuide={handleOpenGuide}
+                    onLogoDevTrigger={() => setDevModalOpen(true)}
+                    activeSourceCount={activeThreadContext.selectedDocIds.length}
+                    hasWeatherContext={activeThreadContext.includeWeather}
+                    serverOfflineMode={true}
+                    onOpenSources={() => setSourcesSheetOpen(true)}
+                    onSelectCitation={(cit) => setActiveCitation(cit)}
+                    onOpenReport={() => setReportModalOpen(true)}
+                    onOpenAbout={handleOpenAbout}
+                    onOpenFaq={() => setFaqModalOpen(true)}
+                    pendingAgentTask={pendingAgentTasks[0] ?? null}
+                    onActionAgentTask={handleActionAgentTask}
+                    onCompleteAgentTask={handleCompleteAgentTask}
+                    onDismissAgentTask={handleDismissAgentTask}
+                    pendingReviewCount={pendingReviewCount}
+                    onOpenTrainingCenter={handleOpenTrainingCenter}
+                    onTeachMessage={handleTeachMessage}
+                    onSaveScanForTraining={handleSaveScanForTraining}
+                  />
+                </aside>
+              ) : null}
+            </div>
           ) : null}
 
           {activeNotebookTab === "orchard_log" ? (
@@ -2666,13 +3128,37 @@ export default function App() {
             />
           ) : null}
 
-          {activeNotebookTab === "awareness" ? (
-            <AwarenessTestPage
+          {activeNotebookTab === "notes_editor" ? (
+            <NotesSheetsStudioPage
+              key="notes"
               language={language}
-              weather={activeRegionWeather}
-              lastScan={chatContextResult}
-              onForwardStandardImageToChat={(file) => {
-                setActiveNotebookTab("chat");
+              mode="notes"
+              onSwitchMode={(target) =>
+                setActiveNotebookTab(
+                  target === "sheets" ? "spreadsheets" : "notes_editor"
+                )
+              }
+              onForwardImageToChat={(file) => {
+                setActiveNotebookTab("witches_broom");
+                setAiHelperOpen(true);
+                void handleChatImageFile(file);
+              }}
+            />
+          ) : null}
+
+          {activeNotebookTab === "spreadsheets" ? (
+            <NotesSheetsStudioPage
+              key="sheets"
+              language={language}
+              mode="sheets"
+              onSwitchMode={(target) =>
+                setActiveNotebookTab(
+                  target === "sheets" ? "spreadsheets" : "notes_editor"
+                )
+              }
+              onForwardImageToChat={(file) => {
+                setActiveNotebookTab("witches_broom");
+                setAiHelperOpen(true);
                 void handleChatImageFile(file);
               }}
             />
@@ -2686,101 +3172,6 @@ export default function App() {
             />
           ) : null}
 
-          {activeNotebookTab === "chat" ? (
-            <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              <ChatSidebar
-                language={language}
-                threads={threads}
-                activeThreadId={activeThreadId}
-                mobileOpen={sidebarMobileOpen}
-                collapsed={sidebarCollapsed}
-                onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-                consentEnabled={consentEnabled}
-                devModeActive={Boolean(devToken)}
-                localModelName={localModelName}
-                testerImageCount={testerImageCount}
-                trainingImageCount={trainingImageCount}
-                onToggleConsent={handleToggleConsent}
-                onOpenSharingInfo={() => setSharingInfoOpen(true)}
-                onCloseMobile={() => setSidebarMobileOpen(false)}
-                onSelectThread={handleSelectThread}
-                onNewThread={handleNewChat}
-                onDeleteThread={handleDeleteThread}
-                onOpenFaq={() => setFaqModalOpen(true)}
-                onOpenAbout={handleOpenAbout}
-                onOpenGuide={handleOpenGuide}
-                onChangeLanguage={handleChangeLanguage}
-                onOpenReport={() => setReportModalOpen(true)}
-                onOpenDevTools={() => setDevToolsOpen(true)}
-              />
-              <ChatView
-                ref={chatViewRef}
-                embeddedInJournal={true}
-                language={language}
-                activeThreadTitle={activeThreadTitle}
-                messages={messages}
-                isStreaming={isStreaming}
-                chatError={chatError}
-                contextResult={chatContextResult}
-                devModeActive={Boolean(devToken)}
-                threshold={threshold}
-                bridgeState={bridgeState}
-                autoBridgeEnabled={autoBridgeEnabled}
-                networkLabel={
-                  language === "en"
-                    ? networkState.labelEn
-                    : networkState.labelVi
-                }
-                networkEligible={networkState.eligible}
-                localModelName={localModelName}
-                pendingClearChatConfirm={pendingClearChatConfirm}
-                crossCheckingMsgId={crossCheckingMsgId}
-                crossCheckErrors={crossCheckErrors}
-                onChangeLanguage={handleChangeLanguage}
-                onToggleBridge={() => void handleToggleBridge()}
-                onConfirmClearChat={handleConfirmClearChat}
-                onCancelClearChat={handleCancelClearChat}
-                onClearContext={() => setChatContextResult(null)}
-                onSendMessage={(text) => void sendChatMessage(text)}
-                onSelectSample={(sample) => void handleSelectSample(sample)}
-                onCrossCheckScan={(msgId, scan) =>
-                  void handleCrossCheckScan(msgId, scan)
-                }
-                onRequestCameraOpen={handleRequestCameraOpen}
-                onRequestFileOpen={handleRequestFileOpen}
-                onRequestMicPermission={handleRequestMicPermission}
-                onShowPermissionStatus={(kind, mode) =>
-                  setPermissionDialog({ kind, mode })
-                }
-                onUpdateScanFollowUp={handleUpdateFollowUp}
-                onRetryScanUpload={handleRetryChatUpload}
-                onOpenSidebar={() => setSidebarMobileOpen(true)}
-                sidebarCollapsed={sidebarCollapsed}
-                onToggleSidebarCollapse={() =>
-                  setSidebarCollapsed((prev) => !prev)
-                }
-                onNewChat={handleNewChat}
-                onOpenGuide={handleOpenGuide}
-                onLogoDevTrigger={() => setDevModalOpen(true)}
-                activeSourceCount={activeThreadContext.selectedDocIds.length}
-                hasWeatherContext={activeThreadContext.includeWeather}
-                serverOfflineMode={true}
-                onOpenSources={() => setSourcesSheetOpen(true)}
-                onSelectCitation={(cit) => setActiveCitation(cit)}
-                onOpenReport={() => setReportModalOpen(true)}
-                onOpenAbout={handleOpenAbout}
-                onOpenFaq={() => setFaqModalOpen(true)}
-                pendingAgentTask={pendingAgentTasks[0] ?? null}
-                onActionAgentTask={handleActionAgentTask}
-                onCompleteAgentTask={handleCompleteAgentTask}
-                onDismissAgentTask={handleDismissAgentTask}
-                pendingReviewCount={pendingReviewCount}
-                onOpenTrainingCenter={handleOpenTrainingCenter}
-                onTeachMessage={handleTeachMessage}
-                onSaveScanForTraining={handleSaveScanForTraining}
-              />
-            </main>
-          ) : null}
         </FieldJournalShell>
 
         <SourcesContextSheet

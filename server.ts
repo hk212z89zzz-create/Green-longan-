@@ -18,6 +18,7 @@ import {
   roundCoord,
   sanitizeCitations,
   sanitizeSafeExternalUrl,
+  sanitizeWebResults,
   selectRelevantReferenceDocs,
   snapToNearestRegion,
   validateReferenceDocIds,
@@ -27,6 +28,7 @@ import {
   type RegionWeatherSnapshot,
   type SourceCitation,
   type WeatherLocationSource,
+  type WebSearchResultItem,
 } from "./src/shared/references.ts";
 import {
   inspectApiKeyValue,
@@ -227,7 +229,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
     service: "nhan-xanh",
-    version: "0.4.1",
+    version: "0.4.2",
     stage: "Thử nghiệm",
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
@@ -633,7 +635,7 @@ app.get("/api/dev/status", (req, res) => {
   const envPasscode = getEnvPasscode();
   const geminiReady = Boolean(getServerGeminiClient());
   res.json({
-    version: "0.4.1",
+    version: "0.4.2",
     stage: "Thử nghiệm",
     service: "nhan-xanh",
     nodeVersion: process.version,
@@ -1247,11 +1249,62 @@ function extractWebCitationsFromSteps(
   return { citations, sawSearch, sawUrlContext };
 }
 
-async function fetchWikipediaSummaryForHost(
+function formatBreadcrumbDomain(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./, "") || "web";
+    const segments = parsed.pathname
+      .split("/")
+      .map((s) => decodeURIComponent(s).trim())
+      .filter(Boolean)
+      .slice(0, 2);
+    if (segments.length === 0) return host;
+    const joined = `${host} › ${segments.join(" › ")}`;
+    return joined.length > 78 ? `${joined.slice(0, 75)}…` : joined;
+  } catch {
+    return "web";
+  }
+}
+
+function citationsToWebResults(
+  citations: readonly SourceCitation[],
+  fallbackProvider: "google_search" | "wikipedia" | "web_search"
+): WebSearchResultItem[] {
+  const raw = citations
+    .filter((c) => c.kind === "web" && Boolean(c.url))
+    .map((c, idx) => ({
+      id: `web_res_${idx}_${c.id}`,
+      title: c.title,
+      url: c.url as string,
+      displayDomain: formatBreadcrumbDomain(c.url as string),
+      snippet: c.excerpt ?? "",
+      provider:
+        c.detail === "Wikipedia"
+          ? ("wikipedia" as const)
+          : c.detail.includes("Google")
+            ? ("google_search" as const)
+            : fallbackProvider,
+    }));
+  return sanitizeWebResults(raw);
+}
+
+function stripWikiSearchHtml(html: string): string {
+  return sanitizePlainText(
+    html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
+    260
+  );
+}
+
+async function fetchWikipediaSearchBundle(
   host: "vi.wikipedia.org" | "en.wikipedia.org",
   searchTerm: string,
   lang: "vi" | "en"
-): Promise<{ title: string; extract: string; url: string } | null> {
+): Promise<{
+  title: string;
+  extract: string;
+  url: string;
+  results: WebSearchResultItem[];
+} | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
   try {
@@ -1259,7 +1312,7 @@ async function fetchWikipediaSummaryForHost(
     searchUrl.searchParams.set("action", "query");
     searchUrl.searchParams.set("list", "search");
     searchUrl.searchParams.set("srsearch", searchTerm);
-    searchUrl.searchParams.set("srlimit", "3");
+    searchUrl.searchParams.set("srlimit", "5");
     searchUrl.searchParams.set("utf8", "1");
     searchUrl.searchParams.set("format", "json");
 
@@ -1274,9 +1327,12 @@ async function fetchWikipediaSummaryForHost(
     });
     if (!searchRes.ok) return null;
     const searchJson = (await searchRes.json()) as {
-      query?: { search?: Array<{ pageid?: number; title?: string }> };
+      query?: {
+        search?: Array<{ pageid?: number; title?: string; snippet?: string }>;
+      };
     };
-    const firstHit = searchJson.query?.search?.[0];
+    const hits = searchJson.query?.search ?? [];
+    const firstHit = hits[0];
     if (!firstHit?.pageid) return null;
 
     const extractUrl = new URL(`https://${host}/w/api.php`);
@@ -1317,15 +1373,136 @@ async function fetchWikipediaSummaryForHost(
           (page?.title ?? firstHit.title ?? "").replace(/\s+/g, "_")
         )}`
     );
-    if (!rawExtract || rawExtract.length < 30 || !safeUrl) return null;
+    if (!rawExtract || rawExtract.length < 24 || !safeUrl) return null;
 
     const safetyChecked = sanitizeGeminiOutputSafety(rawExtract, lang);
     if (!safetyChecked.safe) return null;
+
+    const mappedResults: WebSearchResultItem[] = sanitizeWebResults(
+      hits
+        .map((h, idx) => {
+          const hitTitle = sanitizePlainText(h.title ?? "", 120);
+          if (!hitTitle) return null;
+          const hitUrl =
+            idx === 0
+              ? safeUrl
+              : `https://${host}/wiki/${encodeURIComponent(hitTitle.replace(/\s+/g, "_"))}`;
+          const hitSnippet =
+            idx === 0
+              ? safetyChecked.text
+              : stripWikiSearchHtml(h.snippet ?? "");
+          return {
+            id: `wiki_${host}_${idx}`,
+            title: `${hitTitle} · Wikipedia`,
+            url: hitUrl,
+            displayDomain: formatBreadcrumbDomain(hitUrl),
+            snippet: hitSnippet,
+            provider: "wikipedia" as const,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    );
 
     return {
       title: title || searchTerm,
       extract: safetyChecked.text,
       url: safeUrl,
+      results: mappedResults,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchDuckDuckGoInstantResults(
+  query: string,
+  lang: "vi" | "en"
+): Promise<{
+  abstractText: string;
+  results: WebSearchResultItem[];
+} | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const ddgUrl = new URL("https://api.duckduckgo.com/");
+    ddgUrl.searchParams.set("q", query);
+    ddgUrl.searchParams.set("format", "json");
+    ddgUrl.searchParams.set("no_html", "1");
+    ddgUrl.searchParams.set("skip_disambig", "1");
+    const res = await fetch(ddgUrl.toString(), {
+      method: "GET",
+      redirect: "error",
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "NhanXanhWebSearch/0.4 (educational)",
+      },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      Heading?: string;
+      AbstractText?: string;
+      AbstractURL?: string;
+      AbstractSource?: string;
+      RelatedTopics?: Array<{
+        FirstURL?: string;
+        Text?: string;
+        Topics?: Array<{ FirstURL?: string; Text?: string }>;
+      }>;
+    };
+
+    const collected: Array<{
+      id: string;
+      title: string;
+      url: string;
+      displayDomain: string;
+      snippet: string;
+      provider: "web_search";
+    }> = [];
+
+    const absText = sanitizePlainText(json.AbstractText ?? "", 420);
+    const absUrl = sanitizeSafeExternalUrl(json.AbstractURL);
+    if (absUrl) {
+      collected.push({
+        id: "ddg_abstract",
+        title: sanitizePlainText(json.Heading || json.AbstractSource || absUrl, 120),
+        url: absUrl,
+        displayDomain: formatBreadcrumbDomain(absUrl),
+        snippet: absText,
+        provider: "web_search",
+      });
+    }
+
+    for (const entry of json.RelatedTopics ?? []) {
+      const subItems = Array.isArray(entry.Topics) ? entry.Topics : [entry];
+      for (const item of subItems) {
+        const u = sanitizeSafeExternalUrl(item.FirstURL);
+        const txt = sanitizePlainText(item.Text ?? "", 260);
+        if (!u || !txt) continue;
+        const dashIdx = txt.indexOf(" - ");
+        const derivedTitle = dashIdx > 3 ? txt.slice(0, dashIdx) : txt.slice(0, 72);
+        collected.push({
+          id: `ddg_rel_${collected.length}`,
+          title: derivedTitle,
+          url: u,
+          displayDomain: formatBreadcrumbDomain(u),
+          snippet: txt,
+          provider: "web_search",
+        });
+        if (collected.length >= 5) break;
+      }
+      if (collected.length >= 5) break;
+    }
+
+    const safeCheck = absText ? sanitizeGeminiOutputSafety(absText, lang) : { safe: true, text: "" };
+    if (!safeCheck.safe) return null;
+    const sanitized = sanitizeWebResults(collected);
+    if (sanitized.length === 0 && !safeCheck.text) return null;
+    return {
+      abstractText: safeCheck.text,
+      results: sanitized,
     };
   } catch {
     return null;
@@ -1337,13 +1514,27 @@ async function fetchWikipediaSummaryForHost(
 async function lookupWikipediaPlantSummary(
   query: string,
   lang: "vi" | "en",
-  classification: PlantTopicClassification
+  classification: PlantTopicClassification,
+  allowGeneralLongan = false,
+  allowGeneralTopics = false
 ): Promise<{
   answer: string;
   citations: SourceCitation[];
+  webResults: WebSearchResultItem[];
   plantLabel: string;
 } | null> {
-  const terms = buildExternalPlantSearchTerms(query, lang, classification);
+  const baseTerms = buildExternalPlantSearchTerms(query, lang, classification);
+  const cleanedFallbackTerm = query
+    .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90);
+  const terms =
+    baseTerms.length > 0
+      ? baseTerms
+      : (allowGeneralLongan || allowGeneralTopics) && cleanedFallbackTerm.length >= 2
+        ? [cleanedFallbackTerm]
+        : [];
   if (terms.length === 0) return null;
 
   const primaryHost: "vi.wikipedia.org" | "en.wikipedia.org" =
@@ -1351,47 +1542,86 @@ async function lookupWikipediaPlantSummary(
   const secondaryHost: "vi.wikipedia.org" | "en.wikipedia.org" =
     lang === "en" ? "vi.wikipedia.org" : "en.wikipedia.org";
 
-  let hit: { title: string; extract: string; url: string } | null = null;
+  let wikiHit: {
+    title: string;
+    extract: string;
+    url: string;
+    results: WebSearchResultItem[];
+  } | null = null;
   for (const term of terms) {
-    hit = await fetchWikipediaSummaryForHost(primaryHost, term, lang);
-    if (hit) break;
+    wikiHit = await fetchWikipediaSearchBundle(primaryHost, term, lang);
+    if (wikiHit) break;
   }
-  if (!hit) {
-    const altTerms = buildExternalPlantSearchTerms(
+  if (!wikiHit) {
+    const altBase = buildExternalPlantSearchTerms(
       query,
       lang === "en" ? "vi" : "en",
       classification
     );
+    const altTerms =
+      altBase.length > 0
+        ? altBase
+        : (allowGeneralLongan || allowGeneralTopics) && cleanedFallbackTerm.length >= 2
+          ? [cleanedFallbackTerm]
+          : [];
     for (const term of altTerms) {
-      hit = await fetchWikipediaSummaryForHost(secondaryHost, term, lang);
-      if (hit) break;
+      wikiHit = await fetchWikipediaSearchBundle(secondaryHost, term, lang);
+      if (wikiHit) break;
     }
   }
-  if (!hit) return null;
 
-  const plantLabel =
-    (lang === "en"
-      ? classification.matchedPlantLabelEn
-      : classification.matchedPlantLabelVi) ?? hit.title;
+  const ddgHit =
+    allowGeneralTopics && cleanedFallbackTerm.length >= 2
+      ? await fetchDuckDuckGoInstantResults(cleanedFallbackTerm, lang)
+      : null;
 
-  const answer =
-    lang === "en"
-      ? `${plantLabel} is outside Nhãn Xanh's built-in longan database, so I checked Wikipedia for reference (${hit.title}): ${hit.extract} For specific pest or disease care, please verify with local agricultural extension staff.`
-      : `Nội dung về ${plantLabel.toLowerCase()} nằm ngoài dữ liệu cây nhãn có sẵn, nên tôi tham khảo nhanh từ nguồn ngoài (${hit.title}): ${hit.extract} Nếu cây có dấu hiệu sâu bệnh phức tạp, bạn nên hỏi thêm cán bộ khuyến nông địa phương để kiểm tra trực tiếp.`;
+  if (!wikiHit && !ddgHit) return null;
 
-  const citations = sanitizeCitations([
-    {
-      kind: "web",
-      id: "ext_wiki_0",
-      title: `${hit.title} (Wikipedia)`,
-      org: new URL(hit.url).hostname.replace(/^www\./, ""),
-      detail: "Wikipedia",
-      excerpt: hit.extract.slice(0, 220),
-      url: hit.url,
-    },
+  const mergedResults = sanitizeWebResults([
+    ...(ddgHit?.results ?? []),
+    ...(wikiHit?.results ?? []),
   ]);
 
-  return { answer, citations, plantLabel };
+  const isExternalPlant = classification.kind === "external_plant";
+  const summaryExtract = wikiHit?.extract || ddgHit?.abstractText || "";
+  const summaryTitle = wikiHit?.title || cleanedFallbackTerm;
+  const plantLabel = isExternalPlant
+    ? (lang === "en"
+        ? classification.matchedPlantLabelEn
+        : classification.matchedPlantLabelVi) ?? summaryTitle
+    : summaryTitle;
+
+  let answer: string;
+  if (isExternalPlant && summaryExtract) {
+    answer =
+      lang === "en"
+        ? `${plantLabel} is outside Nhãn Xanh's built-in longan database, so here is a web summary (${summaryTitle}): ${summaryExtract} For complex pests or disease care, consult local agricultural extension staff.`
+        : `Nội dung về ${plantLabel.toLowerCase()} nằm ngoài dữ liệu cây nhãn có sẵn, nên tôi tổng hợp nhanh từ nguồn web (${summaryTitle}): ${summaryExtract} Nếu cây có dấu hiệu sâu bệnh phức tạp, bạn nên hỏi thêm cán bộ khuyến nông địa phương.`;
+  } else if (summaryExtract) {
+    answer =
+      lang === "en"
+        ? `Web summary for "${summaryTitle}": ${summaryExtract}`
+        : `Tổng quan tìm kiếm về "${summaryTitle}": ${summaryExtract}`;
+  } else {
+    answer =
+      lang === "en"
+        ? `Found ${mergedResults.length} related web results below for "${cleanedFallbackTerm}".`
+        : `Đã tìm thấy ${mergedResults.length} kết quả web liên quan bên dưới cho "${cleanedFallbackTerm}".`;
+  }
+
+  const citations = sanitizeCitations(
+    mergedResults.map((r, idx) => ({
+      kind: "web",
+      id: `ext_web_${idx}`,
+      title: r.title,
+      org: r.displayDomain,
+      detail: r.provider === "wikipedia" ? "Wikipedia" : "Web Search",
+      excerpt: r.snippet.slice(0, 220),
+      url: r.url,
+    }))
+  );
+
+  return { answer, citations, webResults: mergedResults, plantLabel };
 }
 
 // Explicit manual activation handshake for the Google AI connection bridge.
@@ -1785,28 +2015,28 @@ app.post("/api/bridge/consult", async (req, res) => {
   const systemInstruction =
     lang === "en"
       ? [
-          "You are Nhãn Xanh (v0.4.1), a warm, approachable orchard companion specializing in longan cultivation (Dimocarpus longan), cultivar traits (T1, Idor/Edor, Xuong com vang, Huong chi, Tieu da bo, Duong phen), planting weather, and preliminary witches' broom screening.",
+          "You are Nhãn Xanh (v0.4.2), a warm, approachable orchard companion specializing in longan cultivation (Dimocarpus longan), cultivar traits (T1, Idor/Edor, Xuong com vang, Huong chi, Tieu da bo, Duong phen), planting weather, and preliminary witches' broom screening.",
           "CONVERSATIONAL TONE: Write naturally like a knowledgeable friend talking to a grower—smooth connected sentences in 1–2 short paragraphs, no stiff numbered templates ('1) Analysis', '2) Actions'), no robotic bracketed tags.",
           "CONTEXT RESOLUTION: Carry forward active context across turns. Resolve pronouns ('that variety', 'it', 'this leaf', 'that photo', 'today') using [Ngữ cảnh đã nhận diện], [Lịch sử trò chuyện gần đây], [Kết quả ảnh lá nhãn gần nhất], and [Thời tiết hiện tại]. Never ask the user to repeat details already shared.",
           "YES/NO CLARITY: For Yes/No questions, open naturally with a crisp verdict woven right into the first sentence ('Yes, ...', 'No, ...', or 'I cannot tell for sure yet, ...'), then share concise reasoning and practical next steps.",
           isExternalPlant
             ? `EXTERNAL PLANT REFERENCE: The user is asking about ${externalLabelForLang}, which is outside Nhãn Xanh's built-in longan database. Actively use Google Search (and URL Context if links are provided) to look up reliable external botanical or horticultural sources, briefly note that this is external reference info beyond built-in longan data, and give a concise, practical answer.`
-            : "GOOGLE RESOURCES: Use Google Search for current variety traits, fruit taste, and cultivation facts, and use URL Context whenever the user shares a public web link so answers stay grounded in real sources. If the user asks about other crops or plants outside longan, look up external sources via Google Search and state clearly that it is an external reference.",
+            : "GOOGLE RESOURCES: Always prioritize Nhãn Xanh's built-in longan orchard & disease expertise when relevant, AND freely use Google Search (and URL Context for shared links) to answer broader agricultural or general web queries cleanly when asked.",
           "When weather context is provided, speak directly about temperature, humidity, rainfall, and whether today feels good for planting or pruning.",
           "STRICT SAFETY RULES: Never prescribe chemical pesticide dosages (ml/L, g/L, mix ratios), never recommend pesticide brands or active ingredients, and never instruct tank mixing. Follow [Định hướng Có/Không theo quy chuẩn an toàn Nhãn Xanh] when provided, and encourage consulting local agricultural extension staff for serious issues.",
-          "STRICT LENGTH & TONE: Keep replies extremely concise, direct, and brief (about 2–3 sentences max). NEVER include introductory greetings, filler intros, or listing app features. Gently decline only topics unrelated to plants or agriculture.",
+          "STRICT LENGTH & TONE: Keep replies extremely concise, direct, and brief (about 2–4 sentences max). NEVER include introductory greetings or filler intros.",
         ].join(" ")
       : [
-          "Bạn là Nhãn Xanh (v0.4.1), trợ lý web hỗ trợ sàng lọc sớm bệnh chổi rồng trên cây nhãn và tham khảo chăm sóc cây trồng.",
-          "GIỌNG ĐIỆU CỰC KỲ NGẮN GỌN: Trả lời thẳng vào vấn đề, súc tích trong 2–3 câu ngắn. TUYỆT ĐỐI KHÔNG chào hỏi rườm rà, không tự giới thiệu dài dòng và không liệt kê tính năng.",
+          "Bạn là Nhãn Xanh (v0.4.2), trợ lý chuyên về cây nhãn, sàng lọc bệnh cây nhãn và có khả năng tìm kiếm Google trực tiếp khi có mạng.",
+          "GIỌNG ĐIỆU CỰC KỲ NGẮN GỌN: Trả lời thẳng vào vấn đề, súc tích trong 2–4 câu ngắn. TUYỆT ĐỐI KHÔNG chào hỏi rườm rà hay liệt kê tính năng.",
           "Luôn xưng 'tôi' và gọi người dùng là 'bạn' (KHÔNG dùng 'bà con' hay 'nông dân'). Chính tả chuẩn là 'khuyến nghị' và 'khuyến nông'.",
           "HIỂU NGỮ CẢNH LIÊN TỤC: Nối tiếp tự nhiên ngữ cảnh từ các lượt trước mà không hỏi lại điều đã kể.",
           "TRẢ LỜI RÕ CÓ / KHÔNG: Với câu hỏi Có/Không, hãy mở đầu ngay với Có hoặc Không rồi giải thích cực kỳ gọn.",
           isExternalPlant
-            ? `THAM KHẢO CÂY NGOÀI LỀ: Người dùng đang hỏi về ${externalLabelForLang} — nằm ngoài dữ liệu cây nhãn có sẵn. Hãy chủ động dùng Google Search (và URL Context nếu có liên kết) để tra cứu nguồn bên ngoài đáng tin cậy, nói ngắn gọn rằng đây là thông tin tham khảo từ nguồn ngoài, rồi trả lời súc tích 2–3 câu.`
-            : "TÀI NGUYÊN GOOGLE: Dùng Google Search và URL Context khi cần thiết để tra cứu thông tin thực tế. Với các loại cây trồng hoặc hoa cảnh ngoài cây nhãn, vẫn chủ động tra cứu nguồn bên ngoài và ghi chú rõ là thông tin tham khảo ngoài dữ liệu cây nhãn có sẵn.",
+            ? `THAM KHẢO CÂY NGOÀI LỀ: Người dùng đang hỏi về ${externalLabelForLang} — nằm ngoài dữ liệu cây nhãn có sẵn. Hãy chủ động dùng Google Search (và URL Context nếu có liên kết) để tra cứu nguồn bên ngoài đáng tin cậy, nói ngắn gọn rằng đây là thông tin tham khảo từ nguồn ngoài, rồi trả lời súc tích.`
+            : "TÀI NGUYÊN GOOGLE & CHỦ ĐỀ MỞ: Luôn ưu tiên kiến thức cây nhãn của Nhãn Xanh khi câu hỏi liên quan đến nhãn/vườn, đồng thời chủ động dùng Google Search để trả lời rõ ràng các câu hỏi tra cứu tổng quát ngoài mạng khi người dùng cần tìm.",
           "QUY TẮC AN TOÀN TUYỆT ĐỐI: Không bao giờ kê liều thuốc bảo vệ thực vật, không gợi ý tên thuốc hoặc hoạt chất hóa học, và luôn nhắc bạn liên hệ cán bộ khuyến nông địa phương nếu nghi bệnh nặng.",
-          "Giữ câu trả lời gọn gàng khoảng 2–3 câu (không dùng HTML). Chỉ từ chối nhẹ nhàng các chủ đề hoàn toàn không liên quan đến cây cối hoặc trồng trọt.",
+          "Giữ câu trả lời gọn gàng khoảng 2–4 câu (không dùng HTML).",
         ].join(" ");
 
   const urlNote =
@@ -1989,6 +2219,7 @@ app.post("/api/bridge/consult", async (req, res) => {
           lang,
         });
     const mergedCitations = sanitizeCitations([...webCitations, ...localCitations]);
+    const webResults = citationsToWebResults(webCitations, "google_search");
 
     res.json({
       ok: true,
@@ -2017,6 +2248,7 @@ app.post("/api/bridge/consult", async (req, res) => {
           : "",
       answer: checked.text,
       citations: mergedCitations,
+      webResults,
     });
   } catch (err) {
     if (isExternalPlant) {
@@ -2035,6 +2267,7 @@ app.post("/api/bridge/consult", async (req, res) => {
           plantLabel: wikiFallback.plantLabel,
           answer: wikiFallback.answer,
           citations: wikiFallback.citations,
+          webResults: wikiFallback.webResults,
         });
         return;
       }
@@ -2100,8 +2333,14 @@ app.post("/api/external/plant-reference", async (req, res) => {
     .slice(-6)
     .map((item) => sanitizePlainText(getPlainBody(item).text, 200))
     .filter(Boolean);
+  const allowGeneralLongan = Boolean(body.allowGeneralLongan);
+  const allowGeneralTopics = Boolean(body.allowGeneralTopics);
   const plantTopic = classifyPlantTopic(query, historyTexts);
-  if (plantTopic.kind !== "external_plant") {
+  if (
+    plantTopic.kind !== "external_plant" &&
+    !allowGeneralLongan &&
+    !allowGeneralTopics
+  ) {
     res.json({
       ok: false,
       notPlantTopic: true,
@@ -2111,10 +2350,18 @@ app.post("/api/external/plant-reference", async (req, res) => {
   }
 
   const plantLabel =
-    (lang === "en"
-      ? plantTopic.matchedPlantLabelEn
-      : plantTopic.matchedPlantLabelVi) ??
-    (lang === "en" ? "External plant" : "Cây trồng ngoài dữ liệu nhãn");
+    plantTopic.kind === "external_plant"
+      ? (lang === "en"
+          ? plantTopic.matchedPlantLabelEn
+          : plantTopic.matchedPlantLabelVi) ??
+        (lang === "en" ? "External plant" : "Cây trồng ngoài dữ liệu nhãn")
+      : allowGeneralTopics
+        ? lang === "en"
+          ? "Web search"
+          : "Tìm kiếm web"
+        : lang === "en"
+          ? "Longan diseases & orchard care (external web)"
+          : "Bệnh cây nhãn & chăm sóc (nguồn ngoài)";
 
   const apiKey = getServerGeminiKey();
   const ai = getServerGeminiClient();
@@ -2139,8 +2386,8 @@ app.post("/api/external/plant-reference", async (req, res) => {
 
       const sys =
         lang === "en"
-          ? `You are Nhãn Xanh's external plant reference assistant. The user asked about ${plantLabel}, which is outside Nhãn Xanh's built-in longan database. Use Google Search to answer concisely in 2–3 sentences, clearly state that this is an external reference beyond built-in longan knowledge, never prescribe chemical pesticide dosages or brand names, and advise contacting local agricultural extension staff if disease symptoms appear serious.`
-          : `Bạn là trợ lý tham khảo nguồn ngoài của Nhãn Xanh. Người dùng đang hỏi về ${plantLabel}, nằm ngoài dữ liệu cây nhãn có sẵn. Hãy dùng Google Search để trả lời cực kỳ súc tích trong 2–3 câu bằng giọng 'tôi – bạn' (không dùng 'bà con', dùng đúng 'khuyến nghị'/'khuyến nông'), nói rõ đây là thông tin tham khảo từ nguồn bên ngoài, tuyệt đối không kê liều hay tên thuốc bảo vệ thực vật, và nhắc liên hệ cán bộ khuyến nông nếu cây có dấu hiệu bệnh nặng.`;
+          ? `You are Nhãn Xanh's AI Search Assistant. Topic context: ${plantLabel}. Use Google Search to give a clear 2–4 sentence AI Overview directly answering the query. Never prescribe chemical pesticide dosages, mixing recipes, or brand names, and advise contacting local agricultural extension staff if severe plant disease symptoms appear.`
+          : `Bạn là trợ lý tìm kiếm AI của Nhãn Xanh. Chủ đề: ${plantLabel}. Hãy dùng Google Search để trả lời tổng quan AI (AI Overview) súc tích trong 2–4 câu bằng giọng 'tôi – bạn' (không dùng 'bà con', dùng đúng 'khuyến nghị'/'khuyến nông'). Tuyệt đối không kê liều lượng, công thức pha hay tên thuốc bảo vệ thực vật, và nhắc liên hệ cán bộ khuyến nông nếu cây có dấu hiệu bệnh nặng.`;
 
       const interaction = await ai.interactions.create(
         {
@@ -2172,6 +2419,7 @@ app.post("/api/external/plant-reference", async (req, res) => {
               ? "I do not provide chemical pesticide names or dosages for safety reasons. Please consult a local agricultural extension officer."
               : "Tôi không cung cấp tên thuốc hay liều lượng hóa chất nhằm đảm bảo an toàn. Bạn hãy liên hệ cán bộ khuyến nông địa phương để được tư vấn.",
           citations: [],
+          webResults: [],
         });
         return;
       }
@@ -2180,13 +2428,16 @@ app.post("/api/external/plant-reference", async (req, res) => {
           interaction.steps,
           "Google Search"
         );
+        const citations = sanitizeCitations(extracted.citations);
+        const webResults = citationsToWebResults(citations, "google_search");
         res.json({
           ok: true,
           blockedBySafety: false,
           provider: "google_search",
           plantLabel,
           answer: checked.text,
-          citations: sanitizeCitations(extracted.citations),
+          citations,
+          webResults,
         });
         return;
       }
@@ -2202,16 +2453,27 @@ app.post("/api/external/plant-reference", async (req, res) => {
     }
   }
 
-  // Fallback Tier 2: Keyless open Wikipedia botanical lookup
-  const wikiResult = await lookupWikipediaPlantSummary(query, lang, plantTopic);
+  // Fallback Tier 2: Keyless multi-result web + Wikipedia lookup
+  const wikiResult = await lookupWikipediaPlantSummary(
+    query,
+    lang,
+    plantTopic,
+    allowGeneralLongan,
+    allowGeneralTopics
+  );
   if (wikiResult) {
     res.json({
       ok: true,
       blockedBySafety: false,
-      provider: "wikipedia",
+      provider:
+        wikiResult.webResults.some((r) => r.provider === "web_search") &&
+        !wikiResult.webResults.every((r) => r.provider === "wikipedia")
+          ? "web_search"
+          : "wikipedia",
       plantLabel: wikiResult.plantLabel,
       answer: wikiResult.answer,
       citations: wikiResult.citations,
+      webResults: wikiResult.webResults,
     });
     return;
   }
@@ -2557,7 +2819,7 @@ app.get("/api/bridge/manifest", (_req, res) => {
   const geminiReady = Boolean(apiKey);
   res.json({
     service: "nhan-xanh",
-    version: "0.4.1",
+    version: "0.4.2",
     aiMode: geminiReady ? "manual_google_bridge" : "local_100m_unified",
     wifiAutoSupported: true,
     autoWifiDefault: true,
@@ -2569,7 +2831,7 @@ app.get("/api/bridge/manifest", (_req, res) => {
     geminiConsultConfigured: geminiReady,
     googleSearchAvailable: geminiReady && isGoogleToolAvailableForKey(apiKey, "google_search"),
     urlContextAvailable: geminiReady && isGoogleToolAvailableForKey(apiKey, "url_context"),
-    bridgeSchemaVersion: "0.4.1",
+    bridgeSchemaVersion: "0.4.2",
     safetyRulesActive: ACTIVE_SAFETY_RULE_COUNT,
     coreDocCount: CORE_KNOWLEDGE_ENTRIES.length,
     pendingDrafts: bridgeDraftQueue.length,
@@ -2596,7 +2858,7 @@ app.get("/api/bridge/export", (req, res) => {
     return;
   }
   res.json({
-    version: "0.4.1",
+    version: "0.4.2",
     exportedAt: new Date().toISOString(),
     safetyRulesActive: ACTIVE_SAFETY_RULE_COUNT,
     gapQuestions: bridgeGapQueue,
@@ -2734,7 +2996,7 @@ app.get(["/api/download-project", "/nhan-xanh-full-source.zip"], (_req, res) => 
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/zip");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.download(zipPath, "nhan-xanh-v0.4.1-source.zip");
+  res.download(zipPath, "nhan-xanh-v0.4.2-source.zip");
 });
 
 // Downloadable Gemini / AI Studio compatible plain-text source bundles (.txt).
@@ -2786,7 +3048,7 @@ app.get(
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     );
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.download(docxPath, "bao-cao-bao-mat-nhan-xanh-v0.4.1.docx");
+    res.download(docxPath, "bao-cao-bao-mat-nhan-xanh-v0.4.2.docx");
   }
 );
 

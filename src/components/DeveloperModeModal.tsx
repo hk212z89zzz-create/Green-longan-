@@ -539,7 +539,7 @@ export function DeveloperModeModal({
               </div>
             ) : null}
 
-            {/* Clean v0.4.1 server setup & passcode guide */}
+            {/* Clean v0.4.2 server setup & passcode guide */}
             {statusData ? (
               <div className="space-y-3 rounded-2xl border border-[#E4DCCB] bg-white p-3.5 min-[361px]:p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#1F241E]">
@@ -626,8 +626,8 @@ export function DeveloperModeModal({
                       <Check className="h-4 w-4" />
                       <span>
                         {isEn
-                          ? "Copied v0.4.1 env template"
-                          : "Đã sao chép mẫu biến môi trường v0.4.1"}
+                          ? "Copied v0.4.2 env template"
+                          : "Đã sao chép mẫu biến môi trường v0.4.2"}
                       </span>
                     </>
                   ) : (
@@ -635,8 +635,8 @@ export function DeveloperModeModal({
                       <Copy className="h-4 w-4" />
                       <span>
                         {isEn
-                          ? "Copy clean v0.4.1 env template"
-                          : "Sao chép mẫu biến môi trường v0.4.1"}
+                          ? "Copy clean v0.4.2 env template"
+                          : "Sao chép mẫu biến môi trường v0.4.2"}
                       </span>
                     </>
                   )}

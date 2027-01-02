@@ -42,6 +42,7 @@ interface ChatSidebarProps {
   onChangeLanguage?: (lang: AppLanguage) => void;
   onOpenReport?: () => void;
   onOpenDevTools: () => void;
+  drawerOnly?: boolean;
 }
 
 type ThreadFilter = "all" | "photo";
@@ -364,8 +365,8 @@ function SidebarContent({
             </div>
             <div className="truncate text-[11px] text-[#525B50]">
               {isEn
-                ? "New: v0.4.1 · v0.4.0 · Release notes"
-                : "Mới: v0.4.1 · v0.4.0 · Lịch sử cập nhật"}
+                ? "New: v0.4.2 · v0.4.1 · Release notes"
+                : "Mới: v0.4.2 · v0.4.1 · Lịch sử cập nhật"}
             </div>
           </div>
         </button>
@@ -529,31 +530,34 @@ function SidebarContent({
 }
 
 export function ChatSidebar(props: ChatSidebarProps) {
+  const { drawerOnly = false } = props;
   return (
     <>
-      {/* Desktop / Tablet docked conversation list */}
-      <aside
-        aria-label={
-          props.language === "en"
-            ? "Conversation history"
-            : "Lịch sử cuộc trò chuyện"
-        }
-        aria-hidden={props.collapsed}
-        className={
-          props.collapsed
-            ? "hidden"
-            : "hidden h-full min-h-0 w-[280px] shrink-0 overflow-hidden border-r border-[#DDD5C5] md:block"
-        }
-      >
-        <div className="h-full w-[280px]">
-          <SidebarContent {...props} showCloseButton={false} />
-        </div>
-      </aside>
+      {/* Desktop / Tablet docked conversation list (hidden when AI runs as an embedded helper) */}
+      {!drawerOnly ? (
+        <aside
+          aria-label={
+            props.language === "en"
+              ? "Conversation history"
+              : "Lịch sử cuộc trò chuyện"
+          }
+          aria-hidden={props.collapsed}
+          className={
+            props.collapsed
+              ? "hidden"
+              : "hidden h-full min-h-0 w-[280px] shrink-0 overflow-hidden border-r border-[#DDD5C5] md:block"
+          }
+        >
+          <div className="h-full w-[280px]">
+            <SidebarContent {...props} showCloseButton={false} />
+          </div>
+        </aside>
+      ) : null}
 
-      {/* Mobile slide-over drawer */}
+      {/* Slide-over thread history drawer */}
       {props.mobileOpen ? (
         <div
-          className="fixed inset-0 z-50 flex md:hidden"
+          className={`fixed inset-0 z-50 flex ${drawerOnly ? "" : "md:hidden"}`}
           role="dialog"
           aria-modal="true"
           aria-label={

@@ -199,7 +199,7 @@ export function LearnedKnowledgeBridgePanel({
 
   const handleDownloadGapJson = () => {
     const payload = {
-      version: "0.4.1",
+      version: "0.4.2",
       exportedAt: new Date().toISOString(),
       gapQuestions: gaps,
     };

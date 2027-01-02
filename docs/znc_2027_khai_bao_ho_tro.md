@@ -2,7 +2,7 @@
 
 **Cuộc thi:** Giải vô địch Zenius National Championship 2026–2027 (VSAR)  
 **Bảng thi:** Bảng A (THPT) — Vòng Loại (Tháng 01/2027)  
-**Phiên bản:** `v0.4.1` (Thử nghiệm) — **Kho mã nguồn mở (MIT):** [https://github.com/hk212z89zzz-create/Green-longan-](https://github.com/hk212z89zzz-create/Green-longan-)  
+**Phiên bản:** `v0.4.2` (Thử nghiệm) — **Kho mã nguồn mở (MIT):** [https://github.com/hk212z89zzz-create/Green-longan-](https://github.com/hk212z89zzz-create/Green-longan-)  
 **Ghi chú triển khai:** Các đường dẫn `/`, `/de-dung/` và `/gioi-thieu/` chạy trực tiếp từ cùng mã nguồn này.  
 **Căn cứ thể lệ:** Mục I.6 (*Minh bạch, khai báo hỗ trợ và xác minh sản phẩm của học sinh*) và Mục IV (*Quy định chung về an toàn và kỹ thuật*).
 

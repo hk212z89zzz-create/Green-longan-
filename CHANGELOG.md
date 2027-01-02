@@ -1,6 +1,20 @@
 # Nhật ký phiên bản (Changelog)
 
-## v0.4.1 — Thử nghiệm · Hiện tại (2026-12-28)
+## v0.4.2 — Thử nghiệm · Hiện tại (2027-01-01)
+
+### Tiếng Việt
+- **Đại tu giao diện Sổ tay Ghi chú & Bảng tính (`Times New Roman`):** Gom các mục **01–05** (*Giống nhãn, Lịch chăm sóc, Bệnh cây nhãn, Sổ vườn cá nhân, Soạn thảo Ghi chú Word `.doc`*) vào nhóm **Ghi chú**, tách riêng **Bảng tính (Excel `.xlsx`/`.csv`)** thành mục độc lập trên menu chính và thanh truy cập nhanh di động; đồng bộ dùng phông chữ **Times New Roman** trên toàn bộ Ghi chú, Sổ vườn, Soạn thảo Word và Bảng tính để không bị lỗi chữ khi xuất sang nền tảng khác.
+- **Hợp nhất mục `03. Bệnh cây nhãn` với Trợ lý AI tìm kiếm kiểu Google:** Nâng cấp mục `03` thành cẩm nang 5 nhóm bệnh & sâu hại thường gặp trên cây nhãn, gắn **Trợ lý AI hỗ trợ ngay bên trong mục** (gỡ bỏ nút tròn nổi và không tách trang AI riêng để khỏi che màn hình), hỗ trợ ô tìm kiếm kiểu Google, **Tổng quan AI** kèm thẻ nguồn bấm mở an toàn khi có mạng (ưu tiên kiến thức cây nhãn và mở rộng mọi chủ đề khi trực tuyến), cùng ngăn kéo **Lịch sử** trượt gọn khi cần.
+- **Thuật toán phân tích dữ liệu & Tip khi đang trả lời:** Bổ sung cụm thuật toán phân tích dữ liệu Sổ vườn & Bảng tính (thống kê tóm tắt, phát hiện điểm bất thường bằng IQR, xếp hạng, phân cụm và dự báo xu hướng) đồng bộ cho Trợ lý AI; thêm dòng **Tip** ngắn hữu ích luân phiên hiển thị trong lúc AI xử lý câu trả lời; mở rộng bộ kiểm thử lên **75 bài tự động**.
+
+### English
+- **Field Journal Notes & Spreadsheets UI overhaul (`Times New Roman`):** Consolidated sections **01–05** (*Cultivars, Care Calendar, Longan Diseases, Personal Orchard Logbook, Word `.doc` Notes Editor*) under **Notes**, separated **Spreadsheets (`.xlsx`/`.csv`)** into its own top-level navigation section and mobile quick action, and standardized **Times New Roman** across Notes, Logbook, Word exports, and Spreadsheets for cross-platform font fidelity.
+- **Merged `03. Longan Diseases` with embedded Google-style AI helper:** Expanded Chapter `03` into a 5-disease/pest field guide with an **on-demand docked AI helper panel** directly inside the chapter (removing the floating circular overlay and standalone AI page), featuring a Google-style search bar, **AI Overview**, clickable safe search result cards (prioritizing longan care while answering broader online topics), and an optional slide-over chat history drawer.
+- **Analytics algorithms & answering Tips:** Added orchard/spreadsheet analytics algorithms (descriptive stats, IQR outlier detection, ranking, clustering, and trend forecasting) synced with the AI helper, rotating practical **Tip** prompts while answers stream, and expanded the automated test suite to **75 tests**.
+
+---
+
+## v0.4.1 — Thử nghiệm (2026-12-28)
 
 ### Tiếng Việt
 - **Thu gọn kho hỏi đáp thành Tổ hợp câu hỏi:** Ẩn toàn bộ nhãn số lớn, thay thế thống nhất bằng **Tổ hợp câu hỏi** gọn nhẹ trên thanh bên, thanh điều hướng, bảng hỏi đáp offline và dòng trạng thái mất mạng.

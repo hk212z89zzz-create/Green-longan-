@@ -25,6 +25,38 @@ import {
   resolveTrainBatchTierLimit,
 } from "../src/shared/selfPlayTrainer.ts";
 import { validateAndScreenLearnedCandidate } from "../src/shared/trainableKnowledge.ts";
+import {
+  buildXlsxWorksheetXml,
+  colIndexToLetters,
+  computeColumnStats,
+  computeSheetStats,
+  createEmptyNote,
+  createEmptySheet,
+  parseNumericCell,
+  parseTsvClipboard,
+  parseUiScalePreset,
+  resolveEffectiveUiScale,
+  serializeDocToCsv,
+  serializeDocToMarkdown,
+  serializeDocToTxt,
+  serializeDocToWordDoc,
+} from "../src/shared/workspaceDocs.ts";
+import {
+  LONGAN_DISEASE_FILTERS,
+  LONGAN_DISEASE_GROUPS,
+  findLonganDiseaseById,
+} from "../src/shared/longanDiseases.ts";
+import {
+  ANSWERING_TIPS,
+  analyzeWorkspaceDocuments,
+  clusterOrchardLogsBySimilarity,
+  computeNumericSeriesStats,
+  detectAgentDataIntent,
+  forecastOrchardTrend,
+  rankLonganDiseasesByContext,
+  runAgentDataAlgorithms,
+} from "../src/shared/agentDataEngine.ts";
+import { sanitizeWebResults } from "../src/shared/references.ts";
 
 test("validateWebCommand accepts only the 7 allowlisted commands", () => {
   assert.deepEqual(validateWebCommand({ type: "open_camera" }), {
@@ -356,4 +388,296 @@ test("Learned candidate safety screening routes Google AI drafts to pending and 
   );
   assert.equal(wrongSpelling.ok, false);
   assert.equal(wrongSpelling.record.status, "blocked");
+});
+
+test("resolveEffectiveUiScale adapts auto mode cleanly across viewports and honors 85-115% presets", () => {
+  assert.equal(parseUiScalePreset("auto"), "auto");
+  assert.equal(parseUiScalePreset("95"), 95);
+  assert.equal(parseUiScalePreset("115"), 115);
+  assert.equal(parseUiScalePreset("999"), "auto");
+
+  assert.equal(resolveEffectiveUiScale("auto", 320, 700), 90);
+  assert.equal(resolveEffectiveUiScale("auto", 375, 812), 94);
+  assert.equal(resolveEffectiveUiScale("auto", 768, 1024), 96);
+  assert.equal(resolveEffectiveUiScale("auto", 1280, 720), 98);
+  assert.equal(resolveEffectiveUiScale("auto", 1440, 900), 100);
+  assert.equal(resolveEffectiveUiScale("auto", 1920, 1080), 103);
+
+  assert.equal(resolveEffectiveUiScale(85, 1920, 1080), 85);
+  assert.equal(resolveEffectiveUiScale(115, 320, 600), 115);
+});
+
+test("spreadsheet helpers compute column stats, convert column letters, and parse TSV pastes", () => {
+  assert.equal(colIndexToLetters(0), "A");
+  assert.equal(colIndexToLetters(25), "Z");
+  assert.equal(colIndexToLetters(26), "AA");
+
+  assert.equal(parseNumericCell("1,250.5"), 1250.5);
+  assert.equal(parseNumericCell("120"), 120);
+  assert.equal(parseNumericCell("  -4.5  "), -4.5);
+  assert.equal(parseNumericCell("Khỏe mạnh"), null);
+
+  const tsv = parseTsvClipboard("Cây\tSản lượng\r\nC1\t10\nC2\t20\n");
+  assert.equal(tsv.length, 3);
+  assert.deepEqual(tsv[1], ["C1", "10"]);
+
+  const sheet = createEmptySheet("vi", 3, 3);
+  sheet.title = "Bảng thử";
+  sheet.columns = ["Cây", "Điểm", "Ghi chú"];
+  sheet.rows = [
+    ["A1", "10", "ổn"],
+    ["A2", "20", "tốt"],
+    ["A3", "", "chưa rõ"],
+  ];
+  const col1 = computeColumnStats(sheet, 1);
+  assert.equal(col1.numericCount, 2);
+  assert.equal(col1.sum, 30);
+  assert.equal(col1.avg, 15);
+  assert.equal(col1.nonEmptyCount, 2);
+
+  const allStats = computeSheetStats(sheet);
+  assert.equal(allStats.sum, 30);
+  assert.equal(allStats.numericCount, 2);
+  assert.equal(allStats.filledCells, 8);
+});
+
+test("workspace exporters neutralize formula injection and escape XML properly", () => {
+  const sheet = createEmptySheet("vi", 2, 3);
+  sheet.title = "Báo cáo <A&B>";
+  sheet.columns = ["Tên", "Công thức"];
+  sheet.rows = [
+    ["=SUM(1,2)", " =HYPERLINK(\"http://x\")"],
+    ["+cmd", "@risk"],
+    ["12.5", "An toàn & <rõ>"],
+  ];
+
+  const csv = serializeDocToCsv(sheet);
+  assert.ok(csv.includes("'=SUM(1,2)"), "CSV must neutralize leading =");
+  assert.ok(csv.includes("' =HYPERLINK"), "CSV must neutralize whitespace + =");
+  assert.ok(csv.includes("'+cmd"), "CSV must neutralize leading +");
+  assert.ok(csv.includes("'@risk"), "CSV must neutralize leading @");
+
+  const xml = buildXlsxWorksheetXml(sheet);
+  assert.ok(xml.includes("&lt;rõ&gt;"), "XLSX XML must escape angle brackets");
+  assert.ok(xml.includes("&apos;=SUM(1,2)"), "XLSX XML must neutralize leading = with XML-escaped apostrophe");
+  assert.ok(xml.includes('<c r="A4"><v>12.5</v></c>'), "Numeric cells should export as numeric value nodes");
+
+  const note = createEmptyNote("vi");
+  note.title = "Ghi chú kiểm tra <script>alert(1)</script>";
+  note.content = "Dòng 1: Đọt non ổn.\nDòng 2: <b>An toàn</b>";
+  assert.ok(serializeDocToTxt(note).includes("Ghi chú kiểm tra"));
+  assert.ok(serializeDocToMarkdown(note).startsWith("# Ghi chú kiểm tra"));
+  assert.ok(serializeDocToMarkdown(sheet).includes("| Tên | Công thức |"));
+
+  const wordNote = serializeDocToWordDoc(note);
+  assert.ok(wordNote.includes("Times New Roman"), "Word .doc export must declare Times New Roman");
+  assert.ok(wordNote.includes("&lt;script&gt;"), "Word .doc export must escape HTML/script tags");
+  assert.ok(wordNote.includes("&lt;b&gt;An toàn&lt;/b&gt;"), "Word .doc export must escape body HTML tags");
+
+  const wordSheet = serializeDocToWordDoc(sheet);
+  assert.ok(wordSheet.includes("<table"), "Word .doc export of sheet must include table");
+  assert.ok(wordSheet.includes("&apos;=SUM(1,2)"), "Word .doc export of sheet must neutralize formula triggers");
+});
+
+test("LONGAN_DISEASE_GROUPS covers 5 safe bilingual disease/pest categories with no dosages", () => {
+  const expectedIds = ["choi_rong", "moc_suong", "than_thu", "dom_la", "sau_hai"];
+  assert.deepEqual(
+    LONGAN_DISEASE_GROUPS.map((g) => g.id),
+    expectedIds
+  );
+  assert.equal(LONGAN_DISEASE_FILTERS.length, 6);
+  const dosagePattern = /\d+\s*(ml|g|cc)\s*\/?\s*(l|lít|lit|binh|bình)/i;
+  for (const group of LONGAN_DISEASE_GROUPS) {
+    assert.ok(group.nameVi.length > 0 && group.nameEn.length > 0);
+    assert.ok(group.symptomsVi.length >= 2 && group.symptomsEn.length >= 2);
+    assert.ok(group.preventionVi.length >= 2 && group.preventionEn.length >= 2);
+    const combined = [
+      ...group.symptomsVi,
+      ...group.preventionVi,
+      group.weatherRiskVi,
+      group.lookalikeVi,
+    ].join(" ");
+    assert.equal(
+      dosagePattern.test(combined),
+      false,
+      `Group ${group.id} must not prescribe chemical dosages`
+    );
+    assert.equal(findLonganDiseaseById(group.id).id, group.id);
+  }
+  assert.ok(ANSWERING_TIPS.length >= 5);
+  for (const tip of ANSWERING_TIPS) {
+    assert.ok(tip.textVi.length > 10 && tip.textEn.length > 10);
+  }
+});
+
+test("Agent data algorithms compute stats, IQR outliers, ranking, clustering, and trends", () => {
+  const stats = computeNumericSeriesStats([10, 12, 11, 13, 12, 95]);
+  assert.ok(stats !== null);
+  if (stats) {
+    assert.equal(stats.count, 6);
+    assert.equal(stats.min, 10);
+    assert.equal(stats.max, 95);
+    assert.equal(stats.median, 12);
+    assert.ok(stats.stdDev > 25);
+    assert.deepEqual(stats.outlierIndices, [5]);
+  }
+
+  const sheet = createEmptySheet("vi", 3, 6);
+  sheet.title = "Sổ sản lượng";
+  sheet.columns = ["Cây", "Kg", "Ghi chú"];
+  sheet.rows = [
+    ["A1", "10", "ổn"],
+    ["A2", "12", "ổn"],
+    ["A3", "11", "ổn"],
+    ["A4", "13", "tốt"],
+    ["A5", "12", "tốt"],
+    ["A6", "95", "đột biến"],
+  ];
+  const docAnalysis = analyzeWorkspaceDocuments([sheet, createEmptyNote("vi")]);
+  assert.equal(docAnalysis.sheetCount, 1);
+  assert.equal(docAnalysis.noteCount, 1);
+  assert.equal(docAnalysis.columns.length, 1);
+  assert.equal(docAnalysis.columns[0]?.topRowLabel, "A6");
+  assert.deepEqual(docAnalysis.columns[0]?.outlierLabels, ["A6"]);
+
+  const ranked = rankLonganDiseasesByContext(
+    "quả non bị tơ trắng mốc sương rụng nhiều khi ẩm",
+    {
+      regionId: "hung_yen",
+      regionNameVi: "Hưng Yên",
+      regionNameEn: "Hung Yen",
+      temperatureC: 25,
+      humidityPct: 88,
+      precipitationMm: 14,
+      rainChancePct: 75,
+      windKmh: 10,
+      fetchedAt: "2027-01-01T00:00:00.000Z",
+      isCached: false,
+      isSeasonalFallback: false,
+      riskLevel: "elevated",
+      noteVi: "Ẩm cao",
+      noteEn: "Humid",
+      sourceLabel: "Open-Meteo",
+    },
+    []
+  );
+  assert.equal(ranked[0]?.id, "moc_suong");
+  assert.ok((ranked[0]?.score ?? 0) >= 60);
+
+  const logs = [
+    {
+      id: "l1",
+      treeTag: "A1",
+      normalizedTag: "a1",
+      variety: "Nhãn lồng",
+      statusLabel: "binh_thuong" as const,
+      confidence: 0.9,
+      note: "la xanh tot",
+      weatherRisk: "low" as const,
+      createdAt: "2027-01-01T00:00:00.000Z",
+    },
+    {
+      id: "l2",
+      treeTag: "A2",
+      normalizedTag: "a2",
+      variety: "Nhãn lồng",
+      statusLabel: "theo_doi" as const,
+      confidence: 0.65,
+      note: "dot non hoi xoan",
+      weatherRisk: "moderate" as const,
+      createdAt: "2027-01-02T00:00:00.000Z",
+    },
+    {
+      id: "l3",
+      treeTag: "A3",
+      normalizedTag: "a3",
+      variety: "Nhãn lồng",
+      statusLabel: "choi_rong_nghi" as const,
+      confidence: 0.85,
+      note: "dot non xoan bo choi",
+      weatherRisk: "elevated" as const,
+      createdAt: "2027-01-03T00:00:00.000Z",
+    },
+    {
+      id: "l4",
+      treeTag: "A4",
+      normalizedTag: "a4",
+      variety: "Nhãn lồng",
+      statusLabel: "choi_rong_nghi" as const,
+      confidence: 0.82,
+      note: "dot non xoan bo choi chum",
+      weatherRisk: "elevated" as const,
+      createdAt: "2027-01-04T00:00:00.000Z",
+    },
+  ];
+  const clusters = clusterOrchardLogsBySimilarity(logs);
+  assert.ok(clusters.length >= 2);
+  assert.equal(clusters[0]?.dominantStatus, "choi_rong_nghi");
+  assert.equal(clusters[0]?.count, 2);
+
+  const incTrend = forecastOrchardTrend(logs);
+  assert.equal(incTrend.direction, "increasing");
+  assert.ok(incTrend.slope > 0.5);
+
+  const shortTrend = forecastOrchardTrend(logs.slice(0, 2));
+  assert.equal(shortTrend.direction, "insufficient");
+
+  assert.equal(
+    detectAgentDataIntent("Phân tích bảng tính và xu hướng sổ vườn").anyTriggered,
+    true
+  );
+  assert.equal(detectAgentDataIntent("Xin chào bạn").anyTriggered, false);
+
+  const exec = runAgentDataAlgorithms({
+    query: "Phân tích bảng tính hiện tại, dự báo xu hướng và xếp hạng bệnh mốc sương",
+    workspaceDocs: [sheet],
+    orchardLogs: logs,
+    weather: null,
+  });
+  assert.equal(exec.triggered, true);
+  assert.ok(exec.responseVi.includes("A6"));
+  assert.ok(exec.responseVi.includes("Mốc sương") || exec.responseVi.includes("mốc sương"));
+  assert.ok(exec.stepsVi.length === 3);
+  assert.ok(exec.stepsEn.length === 3);
+});
+
+test("sanitizeWebResults filters unsafe URLs, deduplicates, derives displayDomain, and caps at 6", () => {
+  const cleaned = sanitizeWebResults([
+    { url: "javascript:alert(1)", title: "Bad JS" },
+    { url: "http://127.0.0.1:3000/admin", title: "Local SSRF" },
+    { url: "https://localhost/secret", title: "Localhost" },
+    {
+      id: "g1",
+      url: "https://www.khuyennongvn.gov.vn/benh-choi-rong",
+      title: "Bệnh chổi rồng hại nhãn",
+      snippet: "Hướng dẫn cắt bỏ cành bệnh và vệ sinh vườn.",
+      provider: "google_search",
+    },
+    {
+      id: "g1_dup",
+      url: "https://www.khuyennongvn.gov.vn/benh-choi-rong",
+      title: "Duplicate URL",
+      provider: "google_search",
+    },
+    {
+      url: "https://vi.wikipedia.org/wiki/Nh%C3%A3n",
+      title: "Nhãn – Wikipedia",
+      displayDomain: "vi.wikipedia.org › wiki",
+      snippet: "Cây nhãn (Dimocarpus longan) thuộc họ Bồ hòn.",
+      provider: "wikipedia",
+    },
+    { url: "https://example.org/a", title: "Res 3", provider: "web_search" },
+    { url: "https://example.org/b", title: "Res 4", provider: "unknown_provider" },
+    { url: "https://example.org/c", title: "Res 5" },
+    { url: "https://example.org/d", title: "Res 6" },
+    { url: "https://example.org/e", title: "Res 7 should drop" },
+  ]);
+
+  assert.equal(cleaned.length, 6);
+  assert.equal(cleaned[0]?.displayDomain, "khuyennongvn.gov.vn");
+  assert.equal(cleaned[0]?.provider, "google_search");
+  assert.equal(cleaned[1]?.displayDomain, "vi.wikipedia.org › wiki");
+  assert.equal(cleaned[1]?.provider, "wikipedia");
+  assert.equal(cleaned[3]?.provider, "web_search");
+  assert.ok(!cleaned.some((r) => r.title.includes("Res 7")));
 });

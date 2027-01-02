@@ -1,16 +1,16 @@
-# Nhãn Xanh — Bản thử nghiệm (`v0.4.1`)
+# Nhãn Xanh — Bản thử nghiệm (`v0.4.2`)
 
 Đây là một **dự án tập sự** mã nguồn mở (**MIT**) dùng để **hỗ trợ tham khảo ban đầu một số dấu hiệu trên cây nhãn** (*Dimocarpus longan*), song ngữ **Việt – Anh (`VI | EN`)**, không cần đăng nhập.
 
 Dự án vẫn còn nhiều thiếu sót và đang được sửa dần từng bước. Nếu bạn thử dùng và gặp lỗi hoặc thấy thông tin chưa ổn, rất mong nhận được góp ý để nhóm hoàn thiện hơn.
 
-> **Cập nhật gần đây (`v0.4.1` · `2026-12-28` & `v0.4.0` · `2026-12-27`):**
-> - **`v0.4.1` (Hiện tại · Thử nghiệm):** Thu gọn kho hỏi đáp thành **Tổ hợp câu hỏi** offline, thêm hộp thoại **Báo lỗi & đánh giá ẩn danh đơn giản (không cần đăng nhập)**, đưa **Tự luyện hỏi đáp** cùng quy trình **nạp ảnh mẫu 3 bước** vào **Dev Mode**, thêm khoảng **khựng 3 giây** khi hỏi liên tục để tránh lỗi kết nối, tăng lưu lịch sử lên **260 tin nhắn** (hơn 120 cặp hỏi – đáp), bổ sung tab **Nhánh kỹ năng**, **cầu nối Google AI** bật/tắt thủ công kèm nguồn bấm xem và chính sách bảo mật **`SECURITY.md`**.
-> - **`v0.4.0` (Thử nghiệm):** Chuyển lõi dữ liệu sang **AI cục bộ** chạy trên trình duyệt (chỉ mục đảo song ngữ `VI | EN`, không bắt buộc API key đám mây), ưu tiên lớp chặn liều thuốc hóa học và ghi rõ nguồn 6 ảnh minh họa tạm.
+> **Cập nhật gần đây (`v0.4.2` · `2027-01-01` & `v0.4.1` · `2026-12-28`):**
+> - **`v0.4.2` (Hiện tại · Thử nghiệm):** Đại tu giao diện Sổ tay — gom **Ghi chú (`01–05` + Soạn thảo Word `.doc`)**, tách riêng **Bảng tính (`.xlsx`/`.csv`)** và đồng bộ phông chữ **Times New Roman** đa nền tảng; hợp nhất cẩm nang **5 bệnh cây nhãn (`03`)** với **Trợ lý AI hỗ trợ ngay trong mục** (bỏ nút tròn nổi), **tìm kiếm kiểu Google + Tổng quan AI**, thuật toán phân tích dữ liệu Sổ vườn/Bảng tính và dòng **Tip** ngắn khi AI đang trả lời (**75 bài kiểm thử**).
+> - **`v0.4.1` (Thử nghiệm):** Thu gọn kho hỏi đáp thành **Tổ hợp câu hỏi** offline, thêm hộp thoại **Báo lỗi & đánh giá ẩn danh đơn giản (không cần đăng nhập)**, đưa **Tự luyện hỏi đáp** cùng quy trình **nạp ảnh mẫu 3 bước** vào **Dev Mode**, thêm khoảng **khựng 3 giây** khi hỏi liên tục, tăng lưu lịch sử lên **260 tin nhắn**, bổ sung tab **Nhánh kỹ năng**, **cầu nối Google AI** và chính sách bảo mật **`SECURITY.md`**.
 >
 > **Về cách chạy bản web:** Dự án chạy trực tiếp từ kho mã nguồn này (trên máy cá nhân, Docker, Cloud Run hoặc đường dẫn `/de-dung/` và `/gioi-thieu/` khi triển khai).
 >
-> **Phạm vi thử nghiệm:** Toàn bộ các phiên bản từ `v0.1.0` đến `v0.4.1` đều đang ở mức **Thử nghiệm**. Mô hình hiện mới tập trung trước tiên vào 3 nhóm cơ bản (`choi_rong`, `healthy`, `khong_phai_la_nhan`) để kiểm tra quy trình; **6 ảnh `choi_rong` hiện chỉ là ảnh minh họa tạm từ loài cây khác**, chưa phải ảnh thực địa vườn nhãn thật để huấn luyện chính thức.
+> **Phạm vi thử nghiệm:** Toàn bộ các phiên bản từ `v0.1.0` đến `v0.4.2` đều đang ở mức **Thử nghiệm**. Mô hình sàng lọc ảnh hiện mới tập trung trước tiên vào 3 nhóm cơ bản (`choi_rong`, `healthy`, `khong_phai_la_nhan`) để kiểm tra quy trình; **6 ảnh `choi_rong` hiện chỉ là ảnh minh họa tạm từ loài cây khác**, chưa phải ảnh thực địa vườn nhãn thật để huấn luyện chính thức.
 >
 > **Lưu ý an toàn:** Mọi kết quả ảnh và câu trả lời chỉ là **thông tin tham khảo / sàng lọc ban đầu**, không thay thế chẩn đoán chuyên môn. Ứng dụng không tự kê liều thuốc hóa học hay hướng dẫn pha chế thuốc bảo vệ thực vật. Khi nghi cây có dấu hiệu bệnh lạ hoặc lan rộng, bạn vui lòng liên hệ cán bộ **khuyến nông** địa phương để kiểm tra trực tiếp.
 
@@ -29,8 +29,9 @@ Dự án vẫn còn nhiều thiếu sót và đang được sửa dần từng b
 - Tập làm một ứng dụng web dễ mở trên điện thoại giúp **gợi ý bước sàng lọc ban đầu** qua ảnh lá/chồi nhãn và câu hỏi mô tả triệu chứng.
 - Gom lại một số **thông tin tham khảo cơ bản** (tài liệu công khai, cách chụp ảnh rõ hơn, câu hỏi thường gặp offline) để bạn, học sinh STEM hoặc người quan tâm có thể xem thử và góp ý chỉnh sửa.
 
-### Những gì bản `v0.4.1` hiện có (và vẫn đang tiếp tục sửa)
-- **Giao diện 1 trang & lối vào hướng dẫn (`/de-dung/`):** Dùng chung khung chat để hỏi đáp chữ và gửi ảnh, kèm hướng dẫn 5 bước có hỗ trợ `prefers-reduced-motion` cho người mới mở lần đầu.
+### Những gì bản `v0.4.2` hiện có (và vẫn đang tiếp tục sửa)
+- **Giao diện Sổ tay Ghi chú & Bảng tính (`Times New Roman`):** Chia rõ nhóm **Ghi chú (`01–05` + Soạn thảo Word `.doc`)** và **Bảng tính (`.xlsx`/`.csv`)** thành mục riêng trên menu chính và thanh truy cập nhanh mobile, dùng thống nhất phông **Times New Roman** để không lỗi chữ đa nền tảng.
+- **Mục `03. Bệnh cây nhãn` tích hợp Trợ lý AI tìm kiếm kiểu Google:** Cẩm nang 5 nhóm bệnh & sâu hại trên cây nhãn gắn Trợ lý AI ngay trong mục (không nút tròn nổi gây vướng), có ô tìm kiếm Google + Tổng quan AI, nguồn bấm xem an toàn, phân tích dữ liệu Sổ vườn/Bảng tính và hỗ trợ `/de-dung/` với `prefers-reduced-motion`.
 - **Sàng lọc ảnh 3 nhóm cơ bản:** Kết hợp tối đa **12 tin nhắn gần nhất** để đưa ra nhận xét ban đầu (`choi_rong`, `healthy`, `khong_phai_la_nhan`). Khi độ tin cậy thấp, app hỏi thêm **4 câu xác nhận triệu chứng** để bạn tự rà lại thay vì kết luận vội.
 - **Chống spam hỏi đáp & giữ mạch trò chuyện dài:** Tự thêm khoảng **khựng 3 giây** trước khi trả kết quả khi hỏi liên tục để tránh nghẽn/mất kết nối, giữ lại tới **260 tin nhắn** (trên 120 cặp hỏi – đáp) trên trình duyệt và chỉ ngắt cầu nối Google AI khi gặp lỗi nghiêm trọng hoặc lỗi liên tiếp nhiều lần.
 - **Kho tài liệu tĩnh & Tổ hợp câu hỏi offline:** Gồm 6 tài liệu tham khảo tĩnh (SOFRI, Cục BVTV / Khuyến nông Quốc gia, VAAS, *Dimocarpus longan*), **10.000 câu hỏi gốc** chia 10 tệp và ma trận **1.000.000 tổ hợp sinh theo mẫu** *(lưu ý trung thực: đây là số tổ hợp ghép theo mẫu để tham khảo nhanh, không phải 1.000.000 câu đã được chuyên gia kiểm duyệt độc lập)*.
@@ -100,15 +101,15 @@ Mở trình duyệt tại `http://localhost:3000` (hoặc `/de-dung/` cho hướ
 
 ### Triển khai bằng Docker (tùy chọn)
 ```bash
-docker build -t nhan-xanh:0.4.1 .
-docker run -d -p 3000:3000 -e NODE_ENV=production -e DEV_MODE_PASSCODE="STRONG_PASSCODE" nhan-xanh:0.4.1
+docker build -t nhan-xanh:0.4.2 .
+docker run -d -p 3000:3000 -e NODE_ENV=production -e DEV_MODE_PASSCODE="STRONG_PASSCODE" nhan-xanh:0.4.2
 ```
 
 ### Lệnh kiểm tra & tạo tài nguyên
 ```bash
 npm run verify                        # Kiểm định: strict tsc + eslint firestore.rules + test + build
 npm run lint                          # Kiểm tra kiểu TypeScript (tsc --noEmit)
-npm test                              # Chạy bộ kiểm thử tự động (55 bài kiểm tra)
+npm test                              # Chạy bộ kiểm thử tự động (75 bài kiểm tra)
 npm run build                         # Dựng bản production vào dist/
 node scripts/generate-faq-10000.mjs   # Tạo lại public/data/faq_10000/ (10.000 câu gốc song ngữ)
 node scripts/generate-icons.mjs       # Tạo lại bộ biểu tượng PNG PWA
@@ -118,13 +119,13 @@ node scripts/generate-icons.mjs       # Tạo lại bộ biểu tượng PNG PWA
 
 ## 4. Project Overview (English)
 
-**Nhãn Xanh (`v0.4.1` · Experimental)** is a **practice project** (open source, **MIT**) offering **initial reference screening for a few longan leaf/shoot signs** (*Dimocarpus longan*) and **basic reference information** — **no login required**.
+**Nhãn Xanh (`v0.4.2` · Experimental)** is a **practice project** (open source, **MIT**) offering **initial reference screening for a few longan leaf/shoot signs** (*Dimocarpus longan*), **Times New Roman Notes/Word & Spreadsheets**, and an **embedded Google-style AI helper inside the 5-disease field guide** — **no login required**.
 
 This project is still a work in progress with known limitations. Feedback and bug reports are always welcome.
 
 > **Deployment note:** Run the app directly from this repository locally, via Docker, Cloud Run, or your own host serving `/` (with integrated Field Journal, `/de-dung/`, and `/?tab=about`).
 >
-> **Experimental scope & data notice:** All releases from `v0.1.0` to `v0.4.1` are **Experimental**. Current image screening covers 3 baseline classes (`choi_rong`, `healthy`, `khong_phai_la_nhan`). The 6 `choi_rong` sample images are **temporary cross-species illustrations** and must be replaced with real longan field photos before official training.
+> **Experimental scope & data notice:** All releases from `v0.1.0` to `v0.4.2` are **Experimental**. Current image screening covers 3 baseline classes (`choi_rong`, `healthy`, `khong_phai_la_nhan`). The 6 `choi_rong` sample images are **temporary cross-species illustrations** and must be replaced with real longan field photos before official training.
 >
 > **Safety notice:** Outputs are **initial screening and reference information only**, never an official diagnosis. Nhãn Xanh never prescribes chemical dosages. Please consult a local agricultural extension officer when disease is suspected.
 
@@ -161,11 +162,11 @@ To stay transparent with reviewers and the community, here are the 5 AI tools th
   npm run dev
   ```
   ```bash
-  npm run verify   # strict tsc + eslint firestore.rules + 55 tests + Vite/esbuild build
+  npm run verify   # strict tsc + eslint firestore.rules + 75 tests + Vite/esbuild build
   ```
   ```bash
-  docker build -t nhan-xanh:0.4.1 .
-  docker run -d -p 3000:3000 -e NODE_ENV=production -e DEV_MODE_PASSCODE="STRONG_PASSCODE" nhan-xanh:0.4.1
+  docker build -t nhan-xanh:0.4.2 .
+  docker run -d -p 3000:3000 -e NODE_ENV=production -e DEV_MODE_PASSCODE="STRONG_PASSCODE" nhan-xanh:0.4.2
   ```
 - **Cloud Run + GitHub Continuous Deployment:** Connect your GitHub branch to Google Cloud Build using `cloudbuild.yaml` (runs `npm ci` + `npm run verify`, builds the 2-stage `Dockerfile`, and deploys to Cloud Run with `--update-env-vars` so `DEV_MODE_PASSCODE` and optional `GEMINI_API_KEY` stay preserved across updates). Add the deployed domain to Firebase Authorized Domains for Dev Mode admin login.
 
@@ -175,7 +176,8 @@ To stay transparent with reviewers and the community, here are the 5 AI tools th
 
 | Phiên bản | Nội dung chính | Key Highlights |
 | --- | --- | --- |
-| **v0.4.1** *(Thử nghiệm · Hiện tại · 2026-12-28)* | Tổ hợp câu hỏi offline, báo lỗi & đánh giá ẩn danh đơn giản (không cần đăng nhập), Tự luyện hỏi đáp và chuẩn bị ảnh 3 bước trong Dev Mode, cầu nối Google AI thủ công, tab Nhánh kỹ năng, chống spam khựng 3 giây, lưu 260 tin nhắn (120+ cặp hỏi – đáp), bổ sung `SECURITY.md` và cập nhật khai báo 5 công cụ AI. | *(Experimental · Current)* Compact offline Question Combos, simplified anonymous bug reports & ratings (no login), Self-Play & 3-step photo prep in Dev Mode, manual Google AI bridge, Skill Branches tab, 3s anti-spam pacing, 260-message history (120+ Q&A turns), `SECURITY.md`, updated 5-tool AI disclosure. |
+| **v0.4.2** *(Thử nghiệm · Hiện tại · 2027-01-01)* | Đại tu giao diện Sổ tay: gom Ghi chú (`01–05` + Soạn thảo Word `.doc`), tách riêng Bảng tính (`.xlsx`/`.csv`) và đồng bộ phông `Times New Roman`; hợp nhất mục `03. Bệnh cây nhãn` (5 bệnh) với Trợ lý AI tìm kiếm kiểu Google ngay trong mục (bỏ nút nổi), thuật toán phân tích dữ liệu vườn/bảng tính, dòng Tip khi AI trả lời và 75 bài kiểm thử. | *(Experimental · Current)* Field Journal UI overhaul: grouped Notes (`01–05` + Word `.doc` Editor), standalone Spreadsheets (`.xlsx`/`.csv`), `Times New Roman` font parity; Chapter `03` 5-disease guide merged with an embedded Google-style AI helper (no floating overlay), orchard/sheet analytics algorithms, answering Tips, and 75 automated tests. |
+| **v0.4.1** *(Thử nghiệm · 2026-12-28)* | Tổ hợp câu hỏi offline, báo lỗi & đánh giá ẩn danh đơn giản (không cần đăng nhập), Tự luyện hỏi đáp và chuẩn bị ảnh 3 bước trong Dev Mode, cầu nối Google AI thủ công, tab Nhánh kỹ năng, chống spam khựng 3 giây, lưu 260 tin nhắn (120+ cặp hỏi – đáp), bổ sung `SECURITY.md` và cập nhật khai báo 5 công cụ AI. | *(Experimental)* Compact offline Question Combos, simplified anonymous bug reports & ratings (no login), Self-Play & 3-step photo prep in Dev Mode, manual Google AI bridge, Skill Branches tab, 3s anti-spam pacing, 260-message history (120+ Q&A turns), `SECURITY.md`, updated 5-tool AI disclosure. |
 | **v0.4.0** *(Thử nghiệm · 2026-12-27)* | Chuyển lõi dữ liệu sang AI cục bộ chạy trên trình duyệt, chỉ mục đảo song ngữ `VI \| EN`, lớp chặn liều thuốc hóa học chạy đầu tiên và ghi chú nguồn 6 ảnh chổi rồng minh họa. | *(Experimental)* Unified local browser AI engine, bilingual `VI \| EN` inverted index, chemical-dosage guardrail first, and placeholder photo notes. |
 | **v0.3.0** *(Thử nghiệm · 2026-12-27)* | Giao diện 1 trang kiểu Zalo, tài liệu kiểm duyệt theo từng đoạn chat (offline), thời tiết vùng Open-Meteo (CC BY 4.0), 4 quyền đồng nhất, trích dẫn trong app và tự chọn ngôn ngữ theo thiết bị. | *(Experimental)* Single-page Zalo-style UI, per-chat curated offline sources, privacy-safe Open-Meteo weather, unified 4-permission flow, inline citations, auto device language. |
 | **v0.2.2** *(Thử nghiệm · 2026-12-23)* | Ẩn danh hóa bảng STEM sang 6 giống nhãn (`HC`, `DP`, `CV`, `MT`, `SN`, `T1`), chia nhỏ kho 10.000 câu hỏi gốc theo 10 chủ đề offline. | *(Experimental)* Anonymized 6-variety STEM tracking and sharded 10,000 base Q&A bank. |

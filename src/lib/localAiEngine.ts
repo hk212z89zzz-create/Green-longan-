@@ -685,7 +685,7 @@ export interface ChatHistoryTurn {
 }
 
 /**
- * Single unified local AI query entry point (v0.4.1) with:
+ * Single unified local AI query entry point (v0.4.2) with:
  * - Hard chemical-dosage safety guardrail first
  * - Multi-turn chat-history context grounding via the 100,000,000-combination integrated bank
  * - Deterministic offline-first reasoning whenever the manual Google AI bridge is inactive

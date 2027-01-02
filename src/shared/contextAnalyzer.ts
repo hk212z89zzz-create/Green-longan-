@@ -1,5 +1,5 @@
 /**
- * Shared Bilingual Conversation Context & Yes/No Evaluator (Nhãn Xanh v0.4.1).
+ * Shared Bilingual Conversation Context & Yes/No Evaluator (Nhãn Xanh v0.4.2).
  *
  * Provides ONE consistent context-understanding layer across BOTH:
  * - Auto mode (server-side Gemini + Google Search prompt grounding)

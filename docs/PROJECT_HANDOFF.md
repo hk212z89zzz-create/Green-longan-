@@ -1,4 +1,4 @@
-# Tài liệu Nền tảng & Bàn giao Dự án — Nhãn Xanh (`v0.4.1` · Thử nghiệm)
+# Tài liệu Nền tảng & Bàn giao Dự án — Nhãn Xanh (`v0.4.2` · Thử nghiệm)
 
 Tài liệu này gom toàn bộ bối cảnh sản phẩm, kiến trúc, quyết định đã chốt, dữ liệu kiểm thử thật, hồ sơ cuộc thi **Zenius National Championship 2026–2027** và hướng dẫn tiếp tục phát triển trên **VS Code + Google Antigravity + GitHub**.
 
@@ -16,7 +16,7 @@ Tài liệu này gom toàn bộ bối cảnh sản phẩm, kiến trúc, quyết
 | Hạng mục | Thông tin hiện tại |
 | --- | --- |
 | **Tên sản phẩm** | **Nhãn Xanh** — Hỗ trợ xác định một số bệnh trên cây nhãn (*Dimocarpus longan*) & cung cấp thông tin tham khảo song ngữ |
-| **Phiên bản** | **`v0.4.1` (Thử nghiệm)** *(xem bảng lịch sử ở Mục 5)* |
+| **Phiên bản** | **`v0.4.2` (Thử nghiệm)** *(xem bảng lịch sử ở Mục 5)* |
 | **Mục tiêu** | Xác định (sàng lọc sớm) một số bệnh trên cây nhãn (hiện ưu tiên chổi rồng) và cung cấp thông tin tham khảo cho các bên ngoài dự án |
 | **Giấy phép** | Mã nguồn mở **MIT** (`LICENSE`) |
 | **Ngôn ngữ giao diện & AI** | Song ngữ đồng bộ **Tiếng Việt / English (`VI | EN`)** |
@@ -138,7 +138,8 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
 - **Khắc phục lỗi xem trước đám mây:** `server.ts` tắt WebSocket HMR khi chạy dưới `.run.app` (hoặc `DISABLE_HMR=true`) và vá an toàn `connect`, `disconnect`, `send`, `ws.send` của `/@vite/client` để `vite-plugin-pwa` không ném lỗi khi gửi thông báo dev.
 
 ### Lịch sử phiên bản (quy ước gom bản cũ thành `0.1`)
-- **`v0.4.1` *(Thử nghiệm · Hiện tại — 2026-12-28)*:** Thu gọn thành Tổ hợp câu hỏi offline, đơn giản hóa báo lỗi/đánh giá ẩn danh (không cần đăng nhập, hộp thư nhận bảo vệ bởi `/admins/{uid}`), đưa Tự luyện hỏi đáp và chuẩn bị ảnh 3 bước vào Dev Mode, cầu nối Google AI thủ công, tab Nhánh kỹ năng, bổ sung `SECURITY.md`, lõi Agent suy luận đúng/sai + trí nhớ vườn nhãn và tối ưu hiển thị chữ khi cuộn.
+- **`v0.4.2` *(Thử nghiệm · Hiện tại — 2027-01-01)*:** Đại tu giao diện Sổ tay (`FieldJournalShell`): gom nhóm **Ghi chú (`01–05` & Soạn thảo Word `.doc`)**, tách riêng **Bảng tính (`.xlsx`/`.csv`)** trên menu chính và thanh truy cập nhanh mobile, đồng bộ phông **Times New Roman** đa nền tảng; hợp nhất mục **`03. Bệnh cây nhãn`** (5 nhóm bệnh) với **Trợ lý AI tìm kiếm kiểu Google** gắn ngay trong mục (bỏ nút nổi tránh che màn hình), thêm thuật toán phân tích dữ liệu vườn/bảng tính, dòng Tip khi AI trả lời và **75 bài kiểm thử tự động**.
+- **`v0.4.1` *(Thử nghiệm — 2026-12-28)*:** Thu gọn thành Tổ hợp câu hỏi offline, đơn giản hóa báo lỗi/đánh giá ẩn danh (không cần đăng nhập, hộp thư nhận bảo vệ bởi `/admins/{uid}`), đưa Tự luyện hỏi đáp và chuẩn bị ảnh 3 bước vào Dev Mode, cầu nối Google AI thủ công, tab Nhánh kỹ năng, bổ sung `SECURITY.md`, lõi Agent suy luận đúng/sai + trí nhớ vườn nhãn và tối ưu hiển thị chữ khi cuộn.
 - **`v0.4.0` *(Thử nghiệm — 2026-12-27)*:** Chuyển lõi dữ liệu sang 1 AI cục bộ trên trình duyệt (`$0`), chỉ mục đảo song ngữ `VI | EN`, lớp chặn liều thuốc hóa học chạy đầu tiên và ghi chú nguồn 6 ảnh chổi rồng minh họa.
 - **`v0.3.0` *(Thử nghiệm · cập nhật 2026-12-27)*:** Đại tu giao diện 1 trang kiểu Zalo, bổ sung **chế độ 2 AI** (`$0` OpenRouter + MobileNetV2 + `POST /api/explain` + **Đối chiếu 2 AI** + lệnh web an toàn), **nguồn tài liệu kiểm duyệt theo từng đoạn chat**, **thời tiết vùng Open-Meteo (CC BY 4.0)** bảo vệ riêng tư, **4 quyền đồng nhất**, **trích dẫn kiểm chứng**, đổi mặc định Gemini sang `gemini-3.5-flash-lite` (dự phòng `gemini-helium`), minh bạch **10.000 câu gốc** vs **1.000.000 tổ hợp mẫu** và mở rộng lên **28 bài kiểm tra tự động**.
 - **`v0.2.2` *(Thử nghiệm · trước đại tu giao diện — 2026-12-23)*:** Ẩn danh hóa bảng STEM sang 6 giống nhãn (`HC`, `DP`, `CV`, `MT`, `SN`, `T1`), chia nhỏ **10.000 câu hỏi gốc** thành 10 tệp chủ đề offline và nền tảng nạp dữ liệu hàng loạt trước đợt đại tu giao diện `v0.3.0`.
@@ -159,7 +160,7 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
 
 ## 7. Checklist mở dự án trên VS Code + Google Antigravity + GitHub
 
-1. **Đồng bộ từ AI Studio sang GitHub:** Dùng nút **GitHub** trong AI Studio để đẩy mã nguồn (`v0.4.1` · Thử nghiệm, kèm `AGENTS.md`, `SECURITY.md` và `docs/PROJECT_HANDOFF.md`) lên repo. Đặt chế độ **Private** và mời thành viên/GVHD làm Collaborator.
+1. **Đồng bộ từ AI Studio sang GitHub:** Dùng nút **GitHub** trong AI Studio để đẩy mã nguồn (`v0.4.2` · Thử nghiệm, kèm `AGENTS.md`, `SECURITY.md` và `docs/PROJECT_HANDOFF.md`) lên repo. Đặt chế độ **Private** và mời thành viên/GVHD làm Collaborator.
 2. **Mở trên VS Code:**
    ```bash
    git clone https://github.com/hk212z89zzz-create/Green-longan-.git
@@ -181,7 +182,7 @@ Toàn bộ 18 ảnh đều lấy từ **Wikimedia Commons** (không dùng ảnh 
    npm run dev    # http://localhost:3000
    npm run verify # Kiểm định toàn diện: strict tsc + eslint firestore.rules + npm test + vite build
    npm run lint   # Kiểm tra TypeScript nghiêm ngặt (strict + noUncheckedIndexedAccess)
-   npm test       # Kiểm thử đơn vị, hợp đồng requires/ensures, 2 AI, nguồn/thời tiết/trích dẫn (55 bài)
+   npm test       # Kiểm thử đơn vị, hợp đồng requires/ensures, 2 AI, nguồn/thời tiết/trích dẫn (75 bài)
    npm run build  # Dựng bản production vào dist/
    ```
    *(Hợp đồng `Result<T, E>`, `requires` / `ensures` và kiểm chứng xác suất đặt tại `src/shared/contracts.ts`.)*

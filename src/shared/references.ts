@@ -572,6 +572,24 @@ export function sanitizeSafeExternalUrl(raw: unknown): string | null {
     if (parsed.username || parsed.password) {
       return null;
     }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host === "[::1]" ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^\[?(fe80|fc|fd)/i.test(host)
+    ) {
+      return null;
+    }
     return parsed.toString();
   } catch {
     return null;
@@ -839,6 +857,70 @@ export function buildCitationsFromSelection(params: {
   }
 
   return citations;
+}
+
+export interface WebSearchResultItem {
+  readonly id: string;
+  readonly title: string;
+  readonly url: string;
+  readonly displayDomain: string;
+  readonly snippet: string;
+  readonly provider: "google_search" | "wikipedia" | "web_search";
+}
+
+export function sanitizeWebResults(raw: unknown): WebSearchResultItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WebSearchResultItem[] = [];
+  const seenUrls = new Set<string>();
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const safeUrl = sanitizeSafeExternalUrl(rec.url);
+    if (!safeUrl || seenUrls.has(safeUrl)) continue;
+    seenUrls.add(safeUrl);
+
+    let fallbackDomain = "web";
+    try {
+      fallbackDomain = new URL(safeUrl).hostname.replace(/^www\./, "");
+    } catch {
+      continue;
+    }
+
+    const title =
+      typeof rec.title === "string" && rec.title.trim()
+        ? rec.title.trim().slice(0, 140)
+        : fallbackDomain;
+    const displayDomain =
+      typeof rec.displayDomain === "string" && rec.displayDomain.trim()
+        ? rec.displayDomain.trim().slice(0, 90)
+        : fallbackDomain;
+    const snippet =
+      typeof rec.snippet === "string" && rec.snippet.trim()
+        ? rec.snippet.trim().slice(0, 320)
+        : "";
+    const provider =
+      rec.provider === "google_search" ||
+      rec.provider === "wikipedia" ||
+      rec.provider === "web_search"
+        ? rec.provider
+        : "web_search";
+    const id =
+      typeof rec.id === "string" && rec.id.trim()
+        ? rec.id.trim().slice(0, 80)
+        : `web_res_${i}`;
+
+    out.push({
+      id,
+      title,
+      url: safeUrl,
+      displayDomain,
+      snippet,
+      provider,
+    });
+    if (out.length >= 6) break;
+  }
+  return out;
 }
 
 export function sanitizeCitations(raw: unknown): SourceCitation[] {

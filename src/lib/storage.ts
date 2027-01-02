@@ -2,10 +2,12 @@ import {
   DEFAULT_REGION_ID,
   DEFAULT_SELECTED_DOC_IDS,
   sanitizeCitations,
+  sanitizeWebResults,
   validateReferenceDocIds,
   validateRegionId,
   type SourceCitation,
   type ThreadReferenceContext,
+  type WebSearchResultItem,
 } from "@/src/shared/references";
 import type { AgentMessageTrace } from "@/src/shared/agentCore";
 
@@ -120,6 +122,7 @@ export interface SavedChatMessage {
   contextBridgeNote?: string;
   hasPhoto?: boolean;
   citations?: SourceCitation[];
+  webResults?: WebSearchResultItem[];
   agentTrace?: AgentMessageTrace;
 }
 
@@ -234,6 +237,7 @@ function sanitizeSavedMessages(rawList: unknown): SavedChatMessage[] {
     .slice(-MAX_SAVED_MESSAGES)
     .map((m) => {
       const citations = sanitizeCitations(m.citations);
+      const webResults = sanitizeWebResults(m.webResults);
       const agentTrace = sanitizeAgentTrace(m.agentTrace);
       const consultSource =
         m.consultSource === "google_bridge" ||
@@ -257,6 +261,7 @@ function sanitizeSavedMessages(rawList: unknown): SavedChatMessage[] {
         ...(bridgeNote ? { contextBridgeNote: bridgeNote } : {}),
         ...(m.hasPhoto ? { hasPhoto: true } : {}),
         ...(citations.length > 0 ? { citations } : {}),
+        ...(webResults.length > 0 ? { webResults } : {}),
         ...(agentTrace ? { agentTrace } : {}),
       };
     });
@@ -281,6 +286,7 @@ export function compactMessagesForStorage(
     contextBridgeNote?: string;
     hasPhoto?: boolean;
     citations?: SourceCitation[];
+    webResults?: WebSearchResultItem[];
     agentTrace?: AgentMessageTrace;
   }>
 ): SavedChatMessage[] {
@@ -289,6 +295,7 @@ export function compactMessagesForStorage(
     .slice(-MAX_SAVED_MESSAGES)
     .map((m) => {
       const citations = sanitizeCitations(m.citations);
+      const webResults = sanitizeWebResults(m.webResults);
       const agentTrace = sanitizeAgentTrace(m.agentTrace);
       const consultSource =
         m.consultSource === "google_bridge" ||
@@ -312,6 +319,7 @@ export function compactMessagesForStorage(
         ...(bridgeNote ? { contextBridgeNote: bridgeNote } : {}),
         ...(m.hasPhoto || Boolean(m.imageThumb) ? { hasPhoto: true } : {}),
         ...(citations.length > 0 ? { citations } : {}),
+        ...(webResults.length > 0 ? { webResults } : {}),
         ...(agentTrace ? { agentTrace } : {}),
       };
     });

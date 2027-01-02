@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Nhãn Xanh Off-Web Gemini Knowledge Sync Companion (v0.4.1).
+ * Nhãn Xanh Off-Web Gemini Knowledge Sync Companion (v0.4.2).
  *
  * Runs locally on the developer's machine (NEVER inside the web server or browser).
  * Uses the developer's local GEMINI_API_KEY via @google/genai Interactions API
@@ -253,7 +253,7 @@ async function main() {
   }
 
   const packPayload = {
-    version: "0.4.1",
+    version: "0.4.2",
     generatedBy: screened.generatedBy,
     generatedAt: new Date().toISOString(),
     entries: screened.accepted,

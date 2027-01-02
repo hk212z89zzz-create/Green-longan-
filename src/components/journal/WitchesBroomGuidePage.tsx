@@ -6,7 +6,10 @@ import {
   HelpCircle,
   ImagePlus,
   Leaf,
+  MessageSquareText,
   RotateCcw,
+  Search,
+  X,
 } from "lucide-react";
 import { getFarmerSamples, type FarmerSample } from "@/src/lib/farmerSamples";
 import { getTranslations } from "@/src/lib/i18n";
@@ -19,6 +22,11 @@ import {
   type FollowUpAnswers,
   type ScanResult,
 } from "@/src/shared/longan";
+import {
+  LONGAN_DISEASE_FILTERS,
+  LONGAN_DISEASE_GROUPS,
+  type LonganDiseaseFilterId,
+} from "@/src/shared/longanDiseases";
 import { SYMPTOM_COMPARISON_ROWS } from "@/src/shared/longanJournal";
 import { REFERENCE_SAMPLES } from "@/src/shared/sampleDataset";
 
@@ -43,16 +51,24 @@ const FIELD_SELF_CHECK_PRIOR_SCAN: ScanResult = {
 
 interface WitchesBroomGuidePageProps {
   language: AppLanguage;
+  aiHelperOpen?: boolean;
+  onToggleAiHelper?: () => void;
+  onQuickSearchOrAsk?: (query: string, forceWebSearch?: boolean) => void;
   onRequestCamera: () => void;
   onRequestFile: () => void;
   onSelectSample: (sample: FarmerSample) => void;
+  onAskAboutDisease?: (question: string) => void;
 }
 
 export function WitchesBroomGuidePage({
   language,
+  aiHelperOpen = false,
+  onToggleAiHelper,
+  onQuickSearchOrAsk,
   onRequestCamera,
   onRequestFile,
   onSelectSample,
+  onAskAboutDisease,
 }: WitchesBroomGuidePageProps) {
   const isEn = language === "en";
   const t = getTranslations(language);
@@ -72,6 +88,14 @@ export function WitchesBroomGuidePage({
 
   const [answers, setAnswers] = useState<FollowUpAnswers>({});
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+  const [selectedDiseaseFilter, setSelectedDiseaseFilter] =
+    useState<LonganDiseaseFilterId>("all");
+  const [quickAskDraft, setQuickAskDraft] = useState("");
+
+  const visibleDiseases = useMemo(() => {
+    if (selectedDiseaseFilter === "all") return LONGAN_DISEASE_GROUPS;
+    return LONGAN_DISEASE_GROUPS.filter((d) => d.id === selectedDiseaseFilter);
+  }, [selectedDiseaseFilter]);
 
   const answeredCount = Object.keys(answers).length;
   const followUpResult = useMemo(
@@ -174,33 +198,39 @@ export function WitchesBroomGuidePage({
 
   return (
     <div className="nx-scroll-touch flex-1 overflow-y-auto bg-[#FBF8F1]/45">
-      <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+      <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         {/* Chapter Header & Quick Photo Screening CTA */}
-        <div className="border-b border-[#E4DCCB] pb-5">
+        <div className="border-b border-[#E4DCCB] pb-4">
           <p className="text-xs font-medium tracking-wider text-[#525B50]">
             {isEn
-              ? "Visual Field Guide · Preliminary Screening"
-              : "Cẩm nang nhận diện · Sàng lọc ban đầu"}
+              ? "Dimocarpus longan · Disease & Pest Field Guide"
+              : "Dimocarpus longan · Cẩm nang phòng ngừa & sàng lọc sớm"}
           </p>
-          <div className="mt-1.5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div
+            className={`mt-1.5 flex flex-col gap-3.5 ${
+              aiHelperOpen
+                ? "2xl:flex-row 2xl:items-end 2xl:justify-between"
+                : "lg:flex-row lg:items-end lg:justify-between"
+            }`}
+          >
             <div>
               <h2 className="headline-balance font-serif text-2xl font-semibold tracking-tight text-[#1F241E] sm:text-3xl">
                 {isEn
-                  ? "Witches' Broom Symptom Comparison"
-                  : "Đối chiếu triệu chứng bệnh chổi rồng trên cây nhãn"}
+                  ? "Common Longan Diseases & Pests"
+                  : "Các bệnh và sâu hại thường gặp trên cây nhãn"}
               </h2>
-              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[#3D463C] sm:text-base">
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#3D463C] sm:text-[15px]">
                 {isEn
-                  ? "Compare healthy flushes, witches' broom clusters, and lookalikes side by side. When in doubt, run a photo screen or mark the tree for local extension inspection."
-                  : "So sánh trực tiếp đọt khỏe, dấu hiệu nghi bệnh chổi rồng và các biểu hiện dễ nhầm lẫn. Khi nghi ngờ, bạn có thể chụp ảnh lá để sàng lọc sơ bộ hoặc ghi dấu hỏi cán bộ khuyến nông."}
+                  ? "Review 5 common conditions (witches' broom, downy mildew, anthracnose, leaf spot, and pests), run preliminary 3-class photo screening, or ask the AI Agent for weather-aware ranking."
+                  : "Tra cứu 5 nhóm bệnh & sâu hại phổ biến (chổi rồng, mốc sương, thán thư, đốm lá, sâu hại), chụp ảnh sàng lọc sơ bộ 3 lớp hoặc hỏi AI Agent để xếp hạng nguy cơ theo thời tiết vùng."}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onRequestCamera}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#24613A] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1B4B2C]"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#24613A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B4B2C] sm:text-sm"
               >
                 <Camera className="h-4 w-4 shrink-0" />
                 <span className="whitespace-nowrap">
@@ -210,16 +240,233 @@ export function WitchesBroomGuidePage({
               <button
                 type="button"
                 onClick={onRequestFile}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#E4DCCB] bg-white px-4 py-2 text-sm font-semibold text-[#1F241E] transition-colors hover:bg-[#F3EDE0]"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#E4DCCB] bg-white px-3.5 py-2 text-xs font-semibold text-[#1F241E] transition-colors hover:bg-[#F3EDE0] sm:text-sm"
               >
                 <ImagePlus className="h-4 w-4 shrink-0 text-[#24613A]" />
                 <span className="whitespace-nowrap">
                   {isEn ? "Choose image" : "Chọn ảnh từ máy"}
                 </span>
               </button>
+              {onToggleAiHelper ? (
+                <button
+                  type="button"
+                  data-testid="toggle-ai-helper-btn"
+                  aria-expanded={aiHelperOpen}
+                  onClick={onToggleAiHelper}
+                  className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                    aiHelperOpen
+                      ? "border-[#24613A] bg-[#E7F1EA] text-[#1B4B2C] hover:bg-[#D5E8DB]"
+                      : "border-[#24613A] bg-white text-[#1B4B2C] hover:bg-[#E7F1EA]"
+                  }`}
+                >
+                  {aiHelperOpen ? (
+                    <X className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <MessageSquareText className="h-4 w-4 shrink-0" />
+                  )}
+                  <span className="whitespace-nowrap">
+                    {aiHelperOpen
+                      ? isEn
+                        ? "Hide AI Helper"
+                        : "Đóng Trợ lý AI"
+                      : isEn
+                        ? "Ask AI Helper"
+                        : "Hỏi Trợ lý AI"}
+                  </span>
+                </button>
+              ) : null}
             </div>
           </div>
+
+          {/* Inline quick-ask / Google search trigger embedded inside Longan Diseases */}
+          {onQuickSearchOrAsk ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = quickAskDraft.trim();
+                if (!q) {
+                  onToggleAiHelper?.();
+                  return;
+                }
+                setQuickAskDraft("");
+                onQuickSearchOrAsk(q, false);
+              }}
+              className="mt-3.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#C6D8CB] bg-white p-1.5 focus-within:border-[#24613A] sm:flex-nowrap"
+            >
+              <Search className="ml-2 hidden h-4 w-4 shrink-0 text-[#24613A] sm:block" />
+              <input
+                type="text"
+                data-testid="disease-quick-ask-input"
+                value={quickAskDraft}
+                onChange={(e) => setQuickAskDraft(e.target.value)}
+                placeholder={
+                  isEn
+                    ? "Need help? Ask the AI Helper or search Google on longan diseases…"
+                    : "Cần hỏi thêm? Nhập câu hỏi cho AI hoặc tìm kiếm Google ngay tại đây…"
+                }
+                className="min-h-[36px] min-w-0 flex-1 bg-transparent px-2 text-sm text-[#1F241E] placeholder:text-[#6B756A] focus:outline-none"
+              />
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  data-testid="disease-quick-web-btn"
+                  onClick={() => {
+                    const q = quickAskDraft.trim();
+                    if (!q) {
+                      onToggleAiHelper?.();
+                      return;
+                    }
+                    setQuickAskDraft("");
+                    onQuickSearchOrAsk(q, true);
+                  }}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#E4DCCB] bg-[#FBF8F1] px-2.5 text-xs font-semibold text-[#1B4B2C] whitespace-nowrap transition-colors hover:bg-[#E7F1EA]"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isEn ? "Google" : "Tìm web"}</span>
+                </button>
+                <button
+                  type="submit"
+                  data-testid="disease-quick-ask-submit"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#24613A] px-3 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#1B4B2C]"
+                >
+                  <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isEn ? "Ask AI" : "Hỏi AI"}</span>
+                </button>
+              </div>
+            </form>
+          ) : null}
+
+          {/* 5-Group Filter Bar */}
+          <div
+            role="tablist"
+            aria-label={isEn ? "Filter longan diseases" : "Lọc nhóm bệnh cây nhãn"}
+            className="mt-4 flex flex-wrap gap-1.5"
+          >
+            {LONGAN_DISEASE_FILTERS.map((f) => {
+              const active = selectedDiseaseFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedDiseaseFilter(f.id)}
+                  className={`min-h-[34px] rounded-md border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? "border-[#24613A] bg-[#24613A] text-white"
+                      : "border-[#E4DCCB] bg-white text-[#1F241E] hover:bg-[#F3EDE0]"
+                  }`}
+                >
+                  {isEn ? f.labelEn : f.labelVi}
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        {/* 5 Common Longan Diseases & Pests Reference Cards */}
+        <section
+          className={`mt-5 grid grid-cols-1 gap-4 ${
+            aiHelperOpen ? "2xl:grid-cols-2" : "lg:grid-cols-2"
+          }`}
+        >
+          {visibleDiseases.map((disease) => (
+            <article
+              key={disease.id}
+              className="flex flex-col justify-between rounded-xl border border-[#E4DCCB] bg-white p-4 sm:p-5"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2 border-b border-[#EFE8DA] pb-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#24613A]">
+                      <span className="font-mono tabular-nums">{disease.code}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {isEn ? disease.severityEn : disease.severityVi}
+                      </span>
+                    </div>
+                    <h3 className="mt-0.5 font-serif text-lg font-semibold text-[#1F241E]">
+                      {isEn ? disease.nameEn : disease.nameVi}
+                    </h3>
+                    <p className="text-[11px] text-[#6B756A]">
+                      {isEn ? disease.affectedPartsEn : disease.affectedPartsVi}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#1F241E] sm:text-[13px]">
+                  <div>
+                    <p className="font-semibold text-[#1F241E]">
+                      {isEn ? "Key signs" : "Dấu hiệu nhận biết"}
+                    </p>
+                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[#3D463C]">
+                      {(isEn ? disease.symptomsEn : disease.symptomsVi).map(
+                        (s, i) => (
+                          <li key={i}>{s}</li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#FBF8F1] p-2.5 sm:grid-cols-2">
+                    <div>
+                      <p className="font-semibold text-[#8A3F06]">
+                        {isEn ? "Favorable weather" : "Điều kiện phát sinh"}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-[#525B50]">
+                        {isEn ? disease.weatherRiskEn : disease.weatherRiskVi}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-[#525B50]">
+                        {isEn ? "Often confused with" : "Dễ nhầm lẫn với"}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-[#525B50]">
+                        {isEn ? disease.lookalikeEn : disease.lookalikeVi}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="font-semibold text-[#1B4B2C]">
+                      {isEn
+                        ? "Safe prevention & monitoring (no chemical dosages)"
+                        : "Phòng ngừa & theo dõi an toàn (không kê thuốc)"}
+                    </p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#3D463C]">
+                      {(isEn ? disease.preventionEn : disease.preventionVi).map(
+                        (p, i) => (
+                          <li key={i}>{p}</li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              {onAskAboutDisease ? (
+                <div className="mt-4 border-t border-[#EFE8DA] pt-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskAboutDisease(
+                        isEn
+                          ? disease.quickQuestionEn
+                          : disease.quickQuestionVi
+                      )
+                    }
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#C6D8CB] bg-[#E7F1EA]/70 px-3 text-xs font-semibold text-[#1B4B2C] transition-colors hover:bg-[#24613A] hover:text-white"
+                  >
+                    <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {isEn ? "Ask AI Agent about this" : "Hỏi AI Agent về bệnh này"}
+                    </span>
+                  </button>
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </section>
 
         {/* Visual Photo Comparison Strip */}
         <section className="mt-6">
@@ -236,7 +483,11 @@ export function WitchesBroomGuidePage({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              aiHelperOpen ? "xl:grid-cols-3" : "md:grid-cols-3"
+            }`}
+          >
             {photoRefs.map((entry) => {
               const imgFailed = imgErrors[entry.key] || !entry.item;
               return (

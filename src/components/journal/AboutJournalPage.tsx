@@ -30,10 +30,16 @@ interface VersionRow {
 const VERSIONS: Record<AppLanguage, VersionRow[]> = {
   vi: [
     {
-      v: "v0.4.1",
+      v: "v0.4.2",
       stage: "Thử nghiệm · Hiện tại",
+      date: "2027-01-01",
+      desc: "Đại tu toàn diện giao diện Sổ tay: gom Ghi chú (01–05 & Soạn thảo Word .doc), tách riêng Bảng tính (.xlsx/.csv) và đồng bộ phông Times New Roman đa nền tảng; hợp nhất Cẩm nang 5 bệnh cây nhãn với Trợ lý AI ngay trong mục 03 (bỏ nút nổi tránh vướng màn hình), tìm kiếm web kiểu Google + Tổng quan AI, thuật toán phân tích dữ liệu vườn và dòng Tip ngắn khi AI đang trả lời.",
+    },
+    {
+      v: "v0.4.1",
+      stage: "Thử nghiệm",
       date: "2026-12-28",
-      desc: "Hợp nhất trang Giới thiệu vào Sổ tay với 1 link chính duy nhất đang chạy, bổ sung Kiểm thử Đúng/Sai & đọc tệp .txt/.docx/.xlsx và hỗ trợ ảnh lớn đến 20 GB, đồng bộ phông tiếng Việt offline.",
+      desc: "Hợp nhất trang Giới thiệu vào Sổ tay với 1 link chính duy nhất đang chạy, bổ sung Ghi chú & Bảng tính (xuất .xlsx/.csv/.txt/.md & chia sẻ), giao diện gọn tự chỉnh tỉ lệ 85%–115%, nút Trợ lý AI nổi và đồng bộ phông tiếng Việt offline.",
     },
     {
       v: "v0.4.0",
@@ -74,10 +80,16 @@ const VERSIONS: Record<AppLanguage, VersionRow[]> = {
   ],
   en: [
     {
-      v: "v0.4.1",
+      v: "v0.4.2",
       stage: "Experimental · Current",
+      date: "2027-01-01",
+      desc: "Major UI overhaul: grouped Notes (01–05 & Word .doc Editor), separated Spreadsheets (.xlsx/.csv) into its own section, standardized Times New Roman across Notes, Sheets, and Word exports; merged the 5-disease longan guide with an embedded on-demand AI helper inside Chapter 03 (replacing the floating button), live Google-style web search + AI Overview, orchard/sheet analytics algorithms, and helpful tips while answering.",
+    },
+    {
+      v: "v0.4.1",
+      stage: "Experimental",
       date: "2026-12-28",
-      desc: "Merged the project intro directly into the Field Journal with one single active link, added True/False awareness testing + offline .txt/.docx/.xlsx & 20 GB-safe image inspection, and bundled offline Vietnamese fonts.",
+      desc: "Merged the project intro directly into the Field Journal with one single active link, added Notes & Spreadsheets (.xlsx/.csv/.txt/.md export & sharing), compact adaptive display scaling (85%–115%), floating AI mini-chat, and bundled offline Vietnamese fonts.",
     },
     {
       v: "v0.4.0",
@@ -246,7 +258,7 @@ export function AboutJournalPage({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "nhan-xanh-v0.4.1-source.zip";
+      a.download = "nhan-xanh-v0.4.2-source.zip";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -285,8 +297,8 @@ export function AboutJournalPage({
         <section className="space-y-4 border-b border-[#E4DCCB] pb-6">
           <p className="text-xs font-medium tracking-wider text-[#525B50]">
             {isEn
-              ? "Nhãn Xanh · v0.4.1 · Experimental · MIT Open Source"
-              : "Nhãn Xanh · v0.4.1 · Thử nghiệm · Mã nguồn mở MIT"}
+              ? "Nhãn Xanh · v0.4.2 · Experimental · MIT Open Source"
+              : "Nhãn Xanh · v0.4.2 · Thử nghiệm · Mã nguồn mở MIT"}
           </p>
           <div>
             <h2 className="headline-balance font-serif text-2xl font-semibold tracking-tight text-[#1F241E] sm:text-3xl">
@@ -296,8 +308,8 @@ export function AboutJournalPage({
             </h2>
             <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[#3D463C] sm:text-base">
               {isEn
-                ? "Designed as a calm, easy-to-read Longan Field Journal for growers aged 25–70, with optional AI assistance and document/photo verification built right in. Free, no login required, and open source under MIT."
-                : "Ứng dụng được thiết kế như một cuốn Sổ tay Cây Nhãn tối giản, chữ rõ, dễ dùng cho người 25–70 tuổi; phần AI và kiểm thử Đúng/Sai đóng vai trò công cụ hỗ trợ ngay bên trong sổ. Miễn phí, không cần đăng nhập và mã nguồn mở MIT."}
+                ? "Designed as a calm, easy-to-read Longan Field Journal for growers aged 25–70, featuring Times New Roman Notes & Word exports, a dedicated Spreadsheets workspace, and an on-demand AI search helper inside the Longan Diseases chapter. Free, no login required, and open source under MIT."
+                : "Ứng dụng được thiết kế như một cuốn Sổ tay Cây Nhãn gọn gàng, chữ rõ cho người 25–70 tuổi: gồm Ghi chú (01–05 & soạn thảo Word), Bảng tính Excel tách riêng dùng phông Times New Roman, cùng Trợ lý AI tìm kiếm kiểu Google tích hợp gọn ngay trong mục Bệnh cây nhãn. Miễn phí, không cần đăng nhập và mã nguồn mở MIT."}
             </p>
           </div>
 
@@ -313,8 +325,8 @@ export function AboutJournalPage({
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[#4F5951]">
               {isEn
-                ? "Everything—the Field Journal, AI helper, True/False test, and this Introduction—lives at this single link."
-                : "Toàn bộ Sổ tay, Trợ lý AI, Kiểm thử Đúng/Sai và phần Giới thiệu đều nằm chung tại đúng 1 đường dẫn công khai (ais-pre) này."}
+                ? "Everything—Notes, Spreadsheets, the Longan Diseases AI helper, and this Introduction—lives at this single link."
+                : "Toàn bộ Ghi chú, Bảng tính, Cẩm nang & Trợ lý AI Bệnh cây nhãn và phần Giới thiệu đều nằm chung tại đúng 1 đường dẫn công khai (ais-pre) này."}
             </p>
 
             <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -464,21 +476,21 @@ export function AboutJournalPage({
           <div className="rounded-xl border border-[#C6D8CB] bg-white px-4 py-3 text-xs leading-relaxed text-[#1F241E]">
             <div className="font-semibold text-[#1B4B2C]">
               {isEn
-                ? "Latest updates · v0.4.0 & v0.4.1"
-                : "Cập nhật gần đây · v0.4.0 & v0.4.1"}
+                ? "Latest updates · v0.4.2 & v0.4.1"
+                : "Cập nhật gần đây · v0.4.2 & v0.4.1"}
             </div>
             <ul className="mt-1.5 space-y-1 text-[#2E3A30]">
               <li>
-                <strong>v0.4.1:</strong>{" "}
+                <strong>v0.4.2:</strong>{" "}
                 {isEn
-                  ? "Merged intro into Field Journal with 1 active link, added True/False verification + .txt/.docx/.xlsx & 20 GB-safe image reader, offline Vietnamese typography, and manual Google AI bridge."
-                  : "Hợp nhất Giới thiệu vào Sổ tay với 1 link duy nhất, thêm Kiểm thử Đúng/Sai + đọc tệp .txt/.docx/.xlsx và ảnh đến 20 GB, đồng bộ phông tiếng Việt offline."}
+                  ? "UI overhaul with Notes (01–05 + Word .doc) & standalone Spreadsheets (.xlsx/.csv) in Times New Roman, 5-disease field guide with an embedded AI helper inside Chapter 03 (no floating overlay), Google-style search + AI Overview, orchard/sheet analytics algorithms, and answering tips."
+                  : "Đại tu giao diện: gom Ghi chú (01–05 & soạn thảo Word .doc), tách Bảng tính (.xlsx/.csv) dùng phông Times New Roman; Cẩm nang 5 bệnh tích hợp Trợ lý AI ngay trong mục 03 (gỡ nút nổi), tìm kiếm web kiểu Google + Tổng quan AI, thuật toán phân tích dữ liệu vườn và Tip ngắn khi đang trả lời."}
               </li>
               <li>
-                <strong>v0.4.0:</strong>{" "}
+                <strong>v0.4.1:</strong>{" "}
                 {isEn
-                  ? "Unified local AI engine (zero server API keys), chemical-dosage guardrail first, and clear source notes for placeholder photos."
-                  : "Hợp nhất thành 1 AI cục bộ (không cần API key máy chủ), lớp chặn liều thuốc chạy đầu tiên và ghi chú nguồn ảnh minh họa."}
+                  ? "Merged intro into Field Journal with 1 active link, adaptive scaling (85%–115%), offline Vietnamese typography, and auto Wi-Fi Google AI bridge."
+                  : "Hợp nhất Giới thiệu vào Sổ tay với 1 link duy nhất, chỉnh tỉ lệ hiển thị 85%–115%, đồng bộ phông tiếng Việt offline và cầu nối Google AI qua Wi-Fi."}
               </li>
             </ul>
           </div>
@@ -500,8 +512,8 @@ export function AboutJournalPage({
               </h4>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4F5951]">
                 {isEn
-                  ? "During v0.4.1 (Experimental), the app starts with suspected witches' broom signs alongside healthy leaves and non-leaf rejection to test the workflow before adding more diseases."
-                  : "Trong giai đoạn thử nghiệm v0.4.1, ứng dụng mới tập trung trước tiên vào dấu hiệu nghi bệnh chổi rồng (so với lá khỏe mạnh và loại trừ ảnh không phải lá nhãn) để kiểm tra quy trình trước khi mở rộng thêm."}
+                  ? "During v0.4.2 (Experimental), image screening focuses on suspected witches' broom signs alongside healthy leaves and non-leaf rejection, while Chapter 03 includes field reference notes for 5 common longan diseases and pests."
+                  : "Trong giai đoạn thử nghiệm v0.4.2, phần sàng lọc ảnh tập trung trước tiên vào dấu hiệu nghi bệnh chổi rồng (so với lá khỏe mạnh và loại trừ ảnh không phải lá nhãn), đồng thời mục Bệnh cây nhãn bổ sung cẩm nang tham khảo 5 nhóm bệnh & sâu hại thường gặp."}
               </p>
             </div>
             <div className="rounded-xl border border-[#E4DCCB] bg-white p-4">
@@ -512,8 +524,8 @@ export function AboutJournalPage({
               </h4>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4F5951]">
                 {isEn
-                  ? "Growers, STEM students, and anyone curious can explore our cultivar profiles, seasonal care calendar, regional weather, True/False awareness checks, and offline question combos."
-                  : "Bạn, học sinh làm dự án STEM hay người quan tâm có thể tra cứu giống nhãn, lịch chăm sóc, thời tiết vùng, kiểm thử Đúng/Sai và tổ hợp câu hỏi offline làm tư liệu tham khảo ban đầu."}
+                  ? "Growers, STEM students, and anyone curious can explore our cultivar profiles, seasonal care calendar, regional weather, Notes & Sheets studio, and offline question combos."
+                  : "Bạn, học sinh làm dự án STEM hay người quan tâm có thể tra cứu giống nhãn, lịch chăm sóc, thời tiết vùng, Ghi chú & Bảng tính (xuất Excel/TXT/CSV/MD) và tổ hợp câu hỏi offline làm tư liệu tham khảo ban đầu."}
               </p>
             </div>
           </div>
@@ -709,7 +721,7 @@ export function AboutJournalPage({
           </details>
 
           <p className="pt-2 text-xs text-[#525B50]">
-            © 2026 Nhãn Xanh · MIT
+            © 2026–2027 Nhãn Xanh · MIT
           </p>
         </section>
       </div>

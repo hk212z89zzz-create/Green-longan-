@@ -26,12 +26,15 @@ import {
   Leaf,
   ListChecks,
   Loader2,
+  Maximize2,
   Menu,
   Mic,
   MicOff,
+  Minimize2,
   PanelLeftOpen,
   PencilLine,
   Plus,
+  Search,
   SendHorizontal,
   ShieldCheck,
   SquarePen,
@@ -39,6 +42,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { AnsweringTipTicker } from "@/src/components/AnsweringTipTicker";
 import { useDevTapTrigger } from "@/src/components/NavShell";
 import { OfflineIndicator } from "@/src/components/OfflineIndicator";
 import { PWAInstallButton } from "@/src/components/PWAInstallButton";
@@ -119,6 +123,7 @@ interface ChatViewProps {
   onCancelClearChat: () => void;
   onClearContext: () => void;
   onSendMessage: (text: string) => void;
+  onSearchWeb?: (text: string) => void;
   onSelectSample: (sample: FarmerSample) => void;
   onCrossCheckScan: (msgId: string, scan: ScanResult) => void;
   onRequestCameraOpen: () => void;
@@ -149,6 +154,10 @@ interface ChatViewProps {
   onCompleteAgentTask?: (taskId: string) => void;
   onDismissAgentTask?: (taskId: string) => void;
   embeddedInJournal?: boolean;
+  onCloseHelper?: () => void;
+  helperExpanded?: boolean;
+  onToggleHelperExpand?: () => void;
+  onOpenThreadHistory?: () => void;
   pendingReviewCount?: number;
   onOpenTrainingCenter?: (tab?: "selfplay" | "teach" | "vision") => void;
   onTeachMessage?: (params: {
@@ -166,7 +175,7 @@ interface ChatViewProps {
   }) => Promise<{ ok: boolean; saved: boolean; totalCount: number }>;
 }
 
-const RELEASE_BANNER_STORAGE_KEY = "nhan_xanh_release_banner_v041";
+const RELEASE_BANNER_STORAGE_KEY = "nhan_xanh_release_banner_v042";
 
 function ReleaseStatusStrip({
   language,
@@ -220,8 +229,8 @@ function ReleaseStatusStrip({
             {isEn ? "Updated:" : "Cập nhật mới:"}
           </strong>{" "}
           {isEn
-            ? "v0.4.1 (Question Combos, Google reports, Dev trainer) · v0.4.0 (Local AI)"
-            : "v0.4.1 (Tổ hợp câu hỏi, báo lỗi Google, Tự luyện trong Dev) · v0.4.0 (AI cục bộ)"}
+            ? "v0.4.2 (UI overhaul: Word & Sheets Times New Roman, 5-disease guide + Google AI search) · v0.4.1"
+            : "v0.4.2 (Đại tu giao diện: Word & Bảng tính Times New Roman, 5 bệnh nhãn + tìm kiếm Google) · v0.4.1"}
         </span>
         {onOpenAbout ? (
           <span className="shrink-0 font-semibold underline underline-offset-2">
@@ -279,6 +288,7 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
       onCancelClearChat,
       onClearContext,
       onSendMessage,
+      onSearchWeb,
       onSelectSample,
       onCrossCheckScan,
       onRequestCameraOpen,
@@ -306,6 +316,10 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
       onCompleteAgentTask,
       onDismissAgentTask,
       embeddedInJournal = false,
+      onCloseHelper,
+      helperExpanded = false,
+      onToggleHelperExpand,
+      onOpenThreadHistory,
       pendingReviewCount = 0,
       onOpenTrainingCenter,
       onTeachMessage,
@@ -629,18 +643,22 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
       }
     };
 
-    const submitText = (text: string) => {
+    const submitText = (text: string, forceWebSearch = false) => {
       const clean = text.trim();
       if (!clean || isStreaming) return;
       if (isListening) stopListening();
       setVoiceNotice(null);
       setDraft("");
-      onSendMessage(clean);
+      if (forceWebSearch && onSearchWeb) {
+        onSearchWeb(clean);
+      } else {
+        onSendMessage(clean);
+      }
     };
 
     const handleSubmit = (e: FormEvent) => {
       e.preventDefault();
-      submitText(draft);
+      submitText(draft, false);
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -695,21 +713,24 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
     return (
       <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[#FBF8F1]">
         {embeddedInJournal ? (
-          <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#E4DCCB] bg-[#FBF8F1]/60 px-3 sm:px-4">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[#E4DCCB] bg-[#FBF8F1]/90 px-3">
             <div className="flex min-w-0 items-center gap-2">
-              {sidebarCollapsed ? (
-                <button
-                  type="button"
-                  onClick={onToggleSidebarCollapse}
-                  title={isEn ? "Expand threads" : "Mở rộng lịch sử"}
-                  aria-label={isEn ? "Expand threads" : "Mở rộng lịch sử"}
-                  className="hidden h-7 w-7 shrink-0 items-center justify-center rounded border border-[#DDD5C5] bg-white text-[#525B50] hover:text-[#1F241E] md:inline-flex"
-                >
-                  <PanelLeftOpen className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={onOpenThreadHistory ?? onOpenSidebar}
+                title={isEn ? "Chat history" : "Lịch sử trò chuyện"}
+                aria-label={isEn ? "Chat history" : "Lịch sử trò chuyện"}
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#DDD5C5] bg-white px-2 text-xs font-medium text-[#1F241E] hover:bg-[#F3EDE0] whitespace-nowrap"
+              >
+                <PanelLeftOpen className="h-3.5 w-3.5 shrink-0 text-[#24613A]" />
+                <span>{isEn ? "History" : "Lịch sử"}</span>
+              </button>
               <span className="truncate text-xs font-semibold text-[#1F241E] sm:text-sm">
-                {headerTitle}
+                {messages.length > 0
+                  ? activeThreadTitle
+                  : isEn
+                    ? "AI Helper"
+                    : "Trợ lý AI hỗ trợ"}
               </span>
               {contextResult ? (
                 <span className="hidden truncate text-xs text-[#525B50] sm:inline">
@@ -723,7 +744,7 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
               ) : null}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {contextResult ? (
                 <button
                   type="button"
@@ -739,11 +760,57 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
               <button
                 type="button"
                 onClick={onNewChat}
-                className="inline-flex h-7 items-center gap-1.5 rounded border border-[#DDD5C5] bg-white px-2.5 text-xs font-semibold text-[#1F241E] hover:bg-[#F3EDE0] whitespace-nowrap"
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#DDD5C5] bg-white px-2 text-xs font-semibold text-[#1F241E] hover:bg-[#F3EDE0] whitespace-nowrap"
               >
                 <SquarePen className="h-3.5 w-3.5 text-[#24613A]" />
-                <span>{isEn ? "New chat" : "Cuộc mới"}</span>
+                <span className="hidden sm:inline">
+                  {isEn ? "New" : "Cuộc mới"}
+                </span>
               </button>
+              {onToggleHelperExpand ? (
+                <button
+                  type="button"
+                  onClick={onToggleHelperExpand}
+                  title={
+                    helperExpanded
+                      ? isEn
+                        ? "Compact panel"
+                        : "Thu gọn khung"
+                      : isEn
+                        ? "Expand panel"
+                        : "Mở rộng khung"
+                  }
+                  aria-label={
+                    helperExpanded
+                      ? isEn
+                        ? "Compact panel"
+                        : "Thu gọn khung"
+                      : isEn
+                        ? "Expand panel"
+                        : "Mở rộng khung"
+                  }
+                  className="hidden h-7 w-7 items-center justify-center rounded border border-[#DDD5C5] bg-white text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] lg:inline-flex"
+                >
+                  {helperExpanded ? (
+                    <Minimize2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              ) : null}
+              {onCloseHelper ? (
+                <button
+                  type="button"
+                  data-testid="close-ai-helper-btn"
+                  onClick={onCloseHelper}
+                  title={isEn ? "Close AI Helper" : "Đóng Trợ lý AI"}
+                  aria-label={isEn ? "Close AI Helper" : "Đóng Trợ lý AI"}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-[#DDD5C5] bg-white px-2 text-xs font-semibold text-[#525B50] hover:bg-[#F3EDE0] hover:text-[#1F241E] whitespace-nowrap"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{isEn ? "Close" : "Đóng"}</span>
+                </button>
+              ) : null}
             </div>
           </div>
         ) : (
@@ -882,29 +949,63 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
         )}
 
         <OfflineIndicator language={language} />
-        <ReleaseStatusStrip language={language} onOpenAbout={onOpenAbout} />
+        {!embeddedInJournal ? (
+          <ReleaseStatusStrip language={language} onOpenAbout={onOpenAbout} />
+        ) : null}
 
         {/* Scrollable message canvas */}
         <div className="nx-scroll-touch min-h-0 flex-1 overflow-y-auto px-3 py-3.5 sm:px-5 sm:py-5">
           <div className="mx-auto flex w-full max-w-3xl flex-col space-y-3 sm:space-y-3.5">
             {messages.length === 0 ? (
-              <div className="mx-auto flex w-full max-w-2xl flex-col py-3 sm:py-8">
+              <div className="mx-auto flex w-full max-w-2xl flex-col py-3 sm:py-6">
                 <div className="rounded-2xl border border-[#DDD5C5] bg-white p-5 sm:p-6">
                   <p className="text-xs font-semibold text-[#24613A]">
                     {isEn
-                      ? "Optional helper alongside your notebook"
-                      : "Công cụ hỗ trợ kèm theo Sổ tay chính"}
+                      ? "Longan diseases · Google-style AI Search & Photo Screening"
+                      : "Bệnh cây nhãn · Trợ lý AI & Tìm kiếm kiểu Google"}
                   </p>
                   <h2 className="headline-balance mt-1 font-serif text-2xl font-semibold text-[#1F241E]">
                     {isEn
-                      ? "Leaf photo check & quick Q&A"
-                      : "Chụp soi lá & hỏi đáp hỗ trợ"}
+                      ? "Ask AI, search the web, or screen a leaf photo"
+                      : "Tìm kiếm Google, hỏi đáp AI hoặc chụp soi lá"}
                   </h2>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-[#3D463C]">
+                  <p className="mt-1.5 text-[14.5px] leading-relaxed text-[#3D463C]">
                     {isEn
-                      ? "Use this helper anytime you want a quick photo check or to ask a question while reading your field notebook."
-                      : "Bạn có thể dùng mục này khi cần chụp thử ảnh lá hoặc hỏi nhanh thêm thông tin trong lúc xem Sổ tay."}
+                      ? "Longan orchard knowledge, weather, and your notes are checked first; when online, search any topic like Google with source links."
+                      : "Hệ thống ưu tiên dữ liệu cây nhãn, thời tiết và sổ vườn trước; khi có mạng có thể tìm bất kỳ chủ đề nào như Google kèm link kết quả."}
                   </p>
+
+                  {/* Google-style instant search bar */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submitText(draft, Boolean(onSearchWeb));
+                    }}
+                    className="mt-3.5 flex items-center gap-2 rounded-xl border border-[#C6D8CB] bg-[#FBF8F1] p-1.5 focus-within:border-[#24613A] focus-within:bg-white"
+                  >
+                    <Search className="ml-2 h-4 w-4 shrink-0 text-[#24613A]" />
+                    <input
+                      type="text"
+                      data-testid="ai-google-search-input"
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      placeholder={
+                        isEn
+                          ? "Search Google or ask about longan diseases…"
+                          : "Tìm như Google hoặc hỏi bệnh cây nhãn…"
+                      }
+                      className="min-h-[38px] min-w-0 flex-1 bg-transparent px-1 text-sm text-[#1F241E] placeholder:text-[#6B756A] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      data-testid="ai-google-search-submit"
+                      disabled={!draft.trim() || isStreaming}
+                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg bg-[#24613A] px-3 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#1B4B2C] disabled:bg-[#DDD5C5] disabled:text-[#6B756A]"
+                    >
+                      <Search className="h-3.5 w-3.5 shrink-0" />
+                      <span>{isEn ? "Search" : "Tìm kiếm"}</span>
+                    </button>
+                  </form>
 
                   <button
                     type="button"
@@ -912,9 +1013,9 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                       setVoiceNotice(null);
                       onRequestCameraOpen();
                     }}
-                    className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#24613A] px-4 text-[15px] font-semibold text-white hover:bg-[#1B4B2C]"
+                    className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#24613A] bg-white px-4 text-sm font-semibold text-[#1B4B2C] hover:bg-[#E7F1EA]"
                   >
-                    <Camera className="h-5 w-5 shrink-0" />
+                    <Camera className="h-4.5 w-4.5 shrink-0" />
                     <span>
                       {isEn
                         ? "Take a leaf photo now"
@@ -1604,7 +1705,64 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                                   : "Tổ hợp câu hỏi (offline)"}
                             </div>
                           ) : null}
+                          {!isUser && msg.webResults && msg.webResults.length > 0 ? (
+                            <p className="mb-1 text-[11px] font-semibold text-[#1B4B2C]">
+                              {isEn ? "AI Overview" : "Tổng quan AI"}
+                            </p>
+                          ) : null}
                           <div className="whitespace-pre-wrap">{msg.text}</div>
+                          {!isUser && msg.webResults && msg.webResults.length > 0 ? (
+                            <div
+                              data-testid="google-web-results"
+                              className="mt-2.5 space-y-2 border-t border-[#E5EAE2] pt-2.5"
+                            >
+                              <p className="text-[11px] font-semibold text-[#525B50]">
+                                {isEn
+                                  ? `Web results (${msg.webResults.length})`
+                                  : `Kết quả tìm kiếm (${msg.webResults.length})`}
+                              </p>
+                              <div className="space-y-2">
+                                {msg.webResults.map((res) => (
+                                  <div
+                                    key={res.id}
+                                    className="rounded-xl border border-[#E4DCCB] bg-[#FBF8F1]/65 px-3 py-2 transition-colors hover:border-[#24613A]"
+                                  >
+                                    <div className="flex items-center gap-1.5 text-[11px] text-[#525B50]">
+                                      <Globe className="h-3 w-3 shrink-0 text-[#24613A]" />
+                                      <span className="truncate">{res.displayDomain}</span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onSelectCitation({
+                                          kind: "web",
+                                          id: res.id,
+                                          title: res.title,
+                                          org: res.displayDomain,
+                                          detail:
+                                            res.provider === "wikipedia"
+                                              ? "Wikipedia"
+                                              : res.provider === "google_search"
+                                                ? "Google Search"
+                                                : "Web Search",
+                                          excerpt: res.snippet,
+                                          url: res.url,
+                                        })
+                                      }
+                                      className="mt-0.5 block text-left text-sm font-semibold leading-snug text-[#1B4B2C] hover:underline"
+                                    >
+                                      {res.title}
+                                    </button>
+                                    {res.snippet ? (
+                                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#3D463C]">
+                                        {res.snippet}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
                           {!isUser &&
                           msg.agentTrace &&
                           (msg.agentTrace.truthLabel ||
@@ -1853,16 +2011,22 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
                           ) : null}
                         </>
                       ) : (
-                        <span className="inline-flex items-center gap-2 py-0.5 text-[#525B50]">
-                          <Loader2 className="h-4 w-4 animate-spin text-[#24613A]" />
-                          <span className="tabular-nums">
-                            {pacingSecondsLeft > 0
-                              ? isEn
-                                ? `${c.typingLabel} (${pacingSecondsLeft}s)`
-                                : `${c.typingLabel} (${pacingSecondsLeft} giây)`
-                              : c.typingLabel}
+                        <div className="flex flex-col items-start py-0.5">
+                          <span className="inline-flex items-center gap-2 text-[#525B50]">
+                            <Loader2 className="h-4 w-4 animate-spin text-[#24613A]" />
+                            <span className="tabular-nums">
+                              {pacingSecondsLeft > 0
+                                ? isEn
+                                  ? `${c.typingLabel} (${pacingSecondsLeft}s)`
+                                  : `${c.typingLabel} (${pacingSecondsLeft} giây)`
+                                : c.typingLabel}
+                            </span>
                           </span>
-                        </span>
+                          <AnsweringTipTicker
+                            language={language}
+                            active={isStreaming}
+                          />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -2298,18 +2462,44 @@ export const ChatView = forwardRef<ChatViewHandle, ChatViewProps>(
               />
 
               {hasDraft ? (
-                <button
-                  type="submit"
-                  disabled={isStreaming}
-                  aria-label={c.sendAria}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#24613A] text-white transition-colors hover:bg-[#1B4B2C] disabled:bg-[#DDD5C5] disabled:text-[#6B756A]"
-                >
-                  {isStreaming ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <SendHorizontal className="h-5 w-5" />
-                  )}
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onSearchWeb ? (
+                    <button
+                      type="button"
+                      data-testid="composer-google-search-btn"
+                      disabled={isStreaming}
+                      onClick={() => submitText(draft, true)}
+                      title={
+                        isEn
+                          ? "Search Google for this query"
+                          : "Tìm kiếm Google cho câu này"
+                      }
+                      aria-label={
+                        isEn
+                          ? "Search Google for this query"
+                          : "Tìm kiếm Google cho câu này"
+                      }
+                      className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#C6D8CB] bg-[#FBF8F1] px-2.5 text-xs font-semibold text-[#1B4B2C] whitespace-nowrap transition-colors hover:bg-[#E7F1EA] disabled:opacity-60"
+                    >
+                      <Search className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">
+                        {isEn ? "Google" : "Tìm web"}
+                      </span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="submit"
+                    disabled={isStreaming}
+                    aria-label={c.sendAria}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#24613A] text-white transition-colors hover:bg-[#1B4B2C] disabled:bg-[#DDD5C5] disabled:text-[#6B756A]"
+                  >
+                    {isStreaming ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <SendHorizontal className="h-5 w-5" />
+                    )}
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"

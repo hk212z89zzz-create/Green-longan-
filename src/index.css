@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", "Segoe UI", "Roboto", "Noto Sans", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Source Serif 4", "Noto Serif", "DejaVu Serif", Georgia, Cambria, ui-serif, serif;
+  --font-times: "Times New Roman", Times, "Liberation Serif", "Noto Serif", Georgia, serif;
   --font-mono: "Noto Sans Mono", "DejaVu Sans Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-canvas: #FBF8F1;
@@ -23,9 +24,10 @@
 
 :root {
   color-scheme: light;
-  --header-h: 4rem;
-  --bottom-nav-h: 3.8125rem;
-  --safe-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  --ui-scale: 1;
+  --header-h: 2.75rem;
+  --bottom-nav-h: 3.125rem;
+  --safe-bottom: max(0.25rem, env(safe-area-inset-bottom));
   --safe-left: max(0px, env(safe-area-inset-left));
   --safe-right: max(0px, env(safe-area-inset-right));
 }
@@ -139,11 +141,14 @@ input[type="search"]::-webkit-search-results-decoration {
   appearance: none;
 }
 
-/* Prevent iOS Safari/WebKit auto-zoom when focusing form inputs */
-input,
-textarea,
-select {
-  font-size: 16px;
+/* Prevent iOS Safari/WebKit auto-zoom when focusing regular form inputs,
+   while letting Tailwind utility sizes override compact spreadsheet cells */
+@layer base {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -165,6 +170,30 @@ select {
 
 .headline-balance {
   text-wrap: balance;
+}
+
+/* Force Times New Roman across Notes (01–05) & Spreadsheets for cross-platform Vietnamese fidelity */
+.nx-times-roman,
+.nx-times-roman h1,
+.nx-times-roman h2,
+.nx-times-roman h3,
+.nx-times-roman h4,
+.nx-times-roman p,
+.nx-times-roman span,
+.nx-times-roman div,
+.nx-times-roman li,
+.nx-times-roman label,
+.nx-times-roman button,
+.nx-times-roman input,
+.nx-times-roman textarea,
+.nx-times-roman select,
+.nx-times-roman table,
+.nx-times-roman th,
+.nx-times-roman td,
+.nx-times-roman .font-sans,
+.nx-times-roman .font-serif,
+.nx-times-roman .font-mono {
+  font-family: var(--font-times);
 }
 
 .safe-px {

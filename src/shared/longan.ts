@@ -1,4 +1,4 @@
-import type { SourceCitation } from "./references.ts";
+import type { SourceCitation, WebSearchResultItem } from "./references.ts";
 import type { AgentMessageTrace } from "./agentCore.ts";
 
 export const REJECT_CLASS = "khong_phai_la_nhan";
@@ -337,6 +337,7 @@ export interface ChatMessage {
     | "local_fallback";
   contextBridgeNote?: string;
   citations?: SourceCitation[];
+  webResults?: WebSearchResultItem[];
   agentTrace?: AgentMessageTrace;
 }
 
